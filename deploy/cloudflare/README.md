@@ -1,20 +1,24 @@
-# Baglore on Cloudflare
+# Trenchbook on Cloudflare
 
 This is a bounded preview deployment of the existing Python collector, card reader
 and Node/Chromium/FFmpeg renderer. Use `cf`; no Wrangler configuration is needed.
 
-Deployed preview: https://baglore.agarwalaryan139.workers.dev. The live run verified
+Site: https://trenchbook.fun. The earlier operator preview verified
 fresh Pump/Fomo/CoinGecko ingestion, two Perplexity calls, a ten-card animated
 69.4-second export with music, and byte-identical video recovery after destroying
-and restarting the VM. Preview access is in ignored owner-only
-`.cache/cloudflare/preview-access.txt` at the repository root. The public creation
-and sharing flow remains unreleased.
+and restarting the VM. Production now uses Clerk X login. The public creation
+and sharing flow remains unreleased; authenticated readers can view saved wraps
+and export cards or videos.
 
 ## Runtime and state
 
-- A Worker terminates HTTPS and requires HTTP Basic preview access (`baglore` plus
-  the privately provisioned password). This is an operator preview until public
-  admission limits and the creation/share flow are complete.
+- A Worker terminates HTTPS and validates Clerk production session tokens for
+  API requests. The sign-in shell is public. Shared Basic credentials cannot
+  authenticate. Ingestion and `/__ops/*` require an explicit admin user ID.
+- HTML, JavaScript, CSS, artwork and audio are currently served from the Python
+  container, alongside JSON APIs. Frontend and backend share a deployment and
+  startup lifecycle. Moving static files to Cloudflare Workers Static Assets
+  can separate that lifecycle without changing hosting providers or API origin.
 - One fixed Durable Object coordinates the dedicated credential owner's backend.
   Visitors cannot select instance IDs or create extra containers. It starts a
   `standard-2` Linux container on demand and stops it after two idle minutes.
@@ -50,15 +54,15 @@ cf workers types
 npm run check
 npm test
 cf deploy --dry-run
-cf deploy --secrets-file ../../.cache/cloudflare/worker-secrets.json
+cf deploy
 ```
 
 Run these commands in this directory with a Node version supported by the pinned
-`cf` release. The preview password is declared as a Worker secret and must stay
-out of source control. The initial `worker-secrets.json` contains `PREVIEW_PASSWORD`
-and the six provider environment keys listed by the bootstrap plan. Upload it as
-secrets on the first deploy. Later deploys should omit `--secrets-file` to preserve
-the server's current secrets. Fomo's rotating renewal jar is private R2 state;
+`cf` release. Provision the six provider secrets and `CLERK_SECRET_KEY` on the
+Worker before an initial deployment. The Clerk secret must belong to the production
+instance whose publishable key is declared in the config; local development uses
+a separate key in `.dev.vars`. Ordinary deploys preserve the current Worker secrets.
+Fomo's rotating renewal jar is private R2 state;
 future deployments must preserve it instead of replacing it with an older local
 enrollment. Never upload `.env.local` as a build asset or bake it into an image.
 
@@ -66,7 +70,7 @@ Before the initial transfer, `python3 bootstrap.py --plan` prints the exact priv
 R2 object keys and Worker secret names, without printing any values or changing
 cloud resources. `--initial` creates the new bucket and transfers that enrollment;
 it requires explicit authorization for these credential payloads and destination.
-The preview password is separate from all provider credentials.
+The legacy bootstrap preview password is no longer used by the authentication gateway.
 
 ## Git-triggered deployment
 
@@ -87,18 +91,73 @@ pins the Node release needed by the `cf` CLI.
 The check script validates Python syntax, self-contained cloud/runtime tests,
 JavaScript syntax, Worker binding types and Worker policy tests. The full local
 suite also uses ignored historical datasets, so it is not the clean-checkout CI
-command. Build credentials authorize deployment; the seven provider/preview
+command. Build credentials authorize deployment; provider and Clerk
 runtime secrets stay on the existing Worker. Do not upload `.env.local`, run the
 initial bootstrap, or pass `--secrets-file` during Git-triggered deployments.
 
 ## Host verification
 
-Confirm unauthorized requests return 401. Through authenticated requests, verify
+Confirm `/api/auth/config` names the production Clerk origin and reports
+`development: false`; signed-out API requests must return 401 without a Basic
+challenge. Through Clerk-authenticated requests, verify
 health, a source-backed reader, fresh Pump/Fomo/CoinGecko collection and a full
 animated export with adaptive audio. Verify video byte ranges and downloads.
-`POST /__ops/restart` (same-origin, preview-authenticated, no active jobs) stops
+`POST /__ops/restart` (same-origin, Clerk admin, no active jobs) stops
 the VM; the next request must restore wraps and job results from R2.
 
-Public creation, immutable redacted share snapshots, per-visitor quotas and a
-custom domain are separate release work. Read `DEPLOYMENT_READINESS.md` at the
+Public creation, immutable redacted share snapshots and per-visitor quotas are
+separate release work. Read `DEPLOYMENT_READINESS.md` at the
 repository root for those boundaries. A successful build is not a live receipt.
+
+## Clerk X login in development
+
+The selected Clerk application is `trench book` (`app_3N9NZufuG7EFnkDunWiJQR4LOq6`).
+Its development and production instances have X OAuth enabled. The default
+Cloudflare mode uses production keys; `auth-development` uses the development
+instance and a loopback backend.
+
+From the repository root, start the existing Python reader:
+
+```sh
+python3 -m baglore.ui --port 8766
+```
+
+In a second terminal, run:
+
+```sh
+cd deploy/cloudflare
+npx -y clerk@latest env pull --app app_3N9NZufuG7EFnkDunWiJQR4LOq6 --instance dev --file .dev.vars
+chmod 600 .dev.vars
+npm run dev:auth
+```
+
+Open `http://localhost:8787`. The Worker serves the sign-in shell, validates Clerk
+session tokens, and proxies authenticated APIs to the loopback Python reader.
+This mode does not start Docker or use production collector credentials. Keep
+the reader bound to its default `127.0.0.1`; it is not an authenticated public
+server. `.dev.vars` is Git-ignored and contains the server-side Clerk secret;
+the browser receives only the publishable key. The CLI's root `doctor` may warn
+about `.env.local` because it does not discover this Worker's `.dev.vars` file.
+
+Signed-in users can read the preview wraps and export videos. Live ingestion and
+`/__ops/*` remain admin-only. Nobody becomes admin automatically: provision an
+explicit comma-separated `CLERK_ADMIN_USER_IDS` allowlist in the Worker config
+after confirming the owner's Clerk user ID. The local loopback proxy strips
+authentication credentials before forwarding to Python.
+
+`trenchbook.fun` is now attached to the existing `baglore` Worker as a Custom
+Domain. The domain serves HTTPS through the Clerk authentication gateway. The
+mapping is also declared in `cloudflare.config.ts` for subsequent deployments.
+It was applied separately with `cf workers triggers deploy --prebuilt`, without
+replacing Worker code or rebuilding the container.
+
+Clerk's production instance (`ins_3N9elHoZdOyqvO1KzULijKmxeiN`) uses this domain.
+Its frontend, accounts and email DNS records are configured in Cloudflare;
+Clerk CNAMEs must remain DNS-only. Check production verification with
+`npx -y clerk@latest deploy status --mode agent`.
+
+`CLERK_SECRET_KEY` is an encrypted Cloudflare Worker secret. The production
+publishable key and authorized origin are declared in the config. Nobody is an
+admin by default: after the owner signs up in production, enroll the verified
+production user ID in `CLERK_ADMIN_USER_IDS`. Development and production user IDs
+are separate. Production keys must not replace local development keys.

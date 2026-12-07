@@ -1,5 +1,6 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
-import { allowedFile, authenticated, MAX_FILE, STATE_PREFIX } from './policy.mjs';
+import { allowedFile, MAX_FILE, STATE_PREFIX } from './policy.mjs';
+import {authCsp,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin,usesClerk} from './clerk-auth.mjs';
 
 const PORT = 8080;
 const IDLE_MS = 2 * 60_000;
@@ -114,6 +115,7 @@ export class BagloreBackend extends DurableObject<Env> {
     }
     const headers = new Headers(request.headers);
     headers.delete('Authorization');
+    headers.delete('Cookie');
     headers.delete('Host');
     headers.set('X-Baglore-Host', source.host);
     source.protocol = 'http:';
@@ -139,13 +141,34 @@ export class BagloreBackend extends DurableObject<Env> {
 
 export default {
   async fetch(request, env) {
-    if (!env.PREVIEW_PASSWORD) return json({ error: 'Preview access is not configured' }, 503);
-    if (!await authenticated(request.headers.get('Authorization'), env.PREVIEW_PASSWORD)) {
-      return new Response('Baglore preview', { status: 401,
-        headers: { 'WWW-Authenticate': 'Basic realm="Baglore preview", charset="UTF-8"', 'Cache-Control': 'no-store' } });
+    const url = new URL(request.url);
+    const clerk = usesClerk(env);
+    if (!clerk) return json({error:'Authentication is not configured'},503);
+    if (url.pathname === '/api/auth/config') {
+      try { return json(publicAuthConfig(env)); }
+      catch { return json({error:'Authentication is not configured'},503); }
     }
+    let principal: {userId:string;sessionId?:string;isAdmin:boolean}|null = null;
+    if (isPrivateRoute(url.pathname)) {
+      if (!env.CLERK_SECRET_KEY || !env.CLERK_PUBLISHABLE_KEY) return json({error:'Authentication is not configured'},503);
+      try { principal = await clerkPrincipal(request,env); }
+      catch { return json({error:'Please sign in again'},401); }
+      if (!principal) return json({error:'Sign in with X to continue'},401);
+    }
+    if (url.pathname === '/api/auth/session') return json({authenticated:true,...principal});
+    if (requiresAdmin(url.pathname,request.method) && !principal?.isAdmin) return json({error:'Administrator access required'},403);
+    if (!['GET','HEAD','POST'].includes(request.method)) return json({error:'Method not allowed'},405);
     try {
-      return await env.BACKEND.getByName('credential-owner-v1').fetch(request);
+      const local = localBackend(request,env);
+      let forwarded = request;
+      if (['/sign-in','/sign-up','/sso-callback'].includes(url.pathname)) {
+        url.pathname='/';forwarded=new Request(url,request);
+      }
+      const response = local ? await fetch(local) : await env.BACKEND.getByName('credential-owner-v1').fetch(forwarded);
+      const protectedResponse = new Response(response.body,response);
+      protectedResponse.headers.set('Content-Security-Policy',authCsp(env));
+      protectedResponse.headers.set('Referrer-Policy','strict-origin-when-cross-origin');
+      return protectedResponse;
     } catch {
       console.error(JSON.stringify({ event: 'backend-unavailable' }));
       return json({ error: 'Baglore is starting. Please retry shortly.' }, 503);

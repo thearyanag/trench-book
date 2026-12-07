@@ -135,17 +135,17 @@ def _generate(root, options, progress):
     artwork={}
     if fomo:artwork['fomo']=cache_fomo_artwork(fomo,model,root/'web')
     if dataset:artwork['wallet']=cache_wallet_artwork(dataset,model,root/'web',pump)
+    ingestion={key:{'requests':client.requests,'cacheHits':getattr(client,'hits',0)} for key,client in clients.items()}
+    model['generation']={'snapshotAt':now(),'inputs':identity,'ingestion':ingestion,'resolution':resolution,
+                         'sourceScope':'One selected Solana wallet ledger; public profile results retain their own source.'}
     progress(phase='editing',progress=88)
     editorial={'status':'disabled','requests':0}
     if options['editorial']:
         from .editorial import curate_if_configured
         editorial=curate_if_configured(model,root)
-    ingestion={key:{'requests':client.requests,'cacheHits':getattr(client,'hits',0)} for key,client in clients.items()}
     bundle=root/'.cache/generated-sources'/slug
     for name,value in [('wallet-dataset',dataset),('pump',pump),('fomo',fomo)]:
         if value is not None:atomic_json(bundle/(name+'.json'),value)
-    model['generation']={'snapshotAt':now(),'inputs':identity,'ingestion':ingestion,'resolution':resolution,
-                         'sourceScope':'One selected Solana wallet ledger; public profile results retain their own source.'}
     atomic_json(root/'.cache/wraps'/(slug+'.json'),model)
     receipt={'wrapId':slug,'wrapUrl':'/?wrap='+slug,'ingestion':ingestion,'editorial':editorial,
              'artwork':artwork,'period':period,'candidates':len(model['cards']),'wallet':address,

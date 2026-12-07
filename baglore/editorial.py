@@ -14,7 +14,7 @@ from urllib.request import Request, build_opener
 
 from .access import env_values
 from .ingest import FetchError, NoRedirect
-from .social import atomic_json, now
+from .social import HANDLE, atomic_json, now
 from .special_editions import apply_special_editions
 from .card_text import snapshot as rendered_text
 
@@ -450,6 +450,42 @@ class Editor:
             raise EditorialError("invalid-profile", "Invalid wrap identity")
         return self.root / ".cache/editorial" / model["id"] / (fingerprint(model) + ".json")
 
+    def completed_path(self, identity):
+        if not isinstance(identity, str) or not HANDLE.fullmatch(identity):
+            raise EditorialError("invalid-profile", "Invalid wrap identity")
+        return self.root / ".cache/editorial" / identity / "completed.json"
+
+    @staticmethod
+    def validate_completed(model, identity):
+        if (not isinstance(model, dict) or not isinstance(model.get("cards"), list)
+                or not all(isinstance(c, dict) and isinstance(c.get("id"), str) for c in model["cards"])
+                or not isinstance(model.get("defaultSelection"), list)
+                or not all(isinstance(i, str) for i in model["defaultSelection"])
+                or not isinstance(model.get("editorial"), dict)):
+            raise EditorialError("invalid-completed-wrap", "The saved final wrap is invalid")
+        cards = model.get("cards", [])
+        ids = [c["id"] for c in cards]
+        selected = model.get("defaultSelection", [])
+        if (model.get("id") != identity or model.get("editorial", {}).get("status") != "curated"
+                or len(ids) != len(set(ids)) or not 2 <= len(selected) <= MAX_CARDS
+                or selected[0] != "cover" or selected[-1] != "summary"
+                or len(selected) != len(set(selected)) or not set(selected) <= set(ids)):
+            raise EditorialError("invalid-completed-wrap", "The saved final wrap is invalid")
+
+    def save_completed(self, model):
+        path = self.completed_path(model["id"])
+        self.validate_completed(model, model["id"])
+        atomic_json(path, model)
+
+    def completed(self, identity):
+        path = self.completed_path(identity)
+        if not path.is_file():
+            return None
+        model = json.loads(path.read_text())
+        self.validate_completed(model, identity)
+        model["editorial"].update(cacheHit=True, requests=0)
+        return model
+
     def cached(self, model):
         try:
             path = self.path(model)
@@ -475,6 +511,7 @@ class Editor:
             fcntl.flock(lock, fcntl.LOCK_EX)
             existing = self.cached(model)
             if not refresh and existing["editorial"]["status"] == "curated":
+                self.save_completed(existing)
                 return existing
             client = client or Decider(self.env_file)
             phase_path=path.with_suffix('.candidates.json')
@@ -512,6 +549,7 @@ class Editor:
             result["editorial"] = {k: plan[k] for k in ("model", "policy", "generatedAt", "usage", "estimatedCostUsd", "fingerprint")}
             result["editorial"].update(status="curated", cacheHit=False, requests=client.requests, selectedDeck=chosen, review=review["answers"])
             result['editorial']['candidateCacheHit']=phase_cache_hit
+            self.save_completed(result)
             return result
 
 

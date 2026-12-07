@@ -1,4 +1,8 @@
 @font-face{font-family:"Trenchbook Mono";src:url('/assets/fonts/IBMPlexMono-Medium.ttf') format('truetype');font-weight:500;font-display:swap}
+.account-controls{display:flex;align-items:center;gap:8px;flex:none}.account-controls>span{font-family:"Trenchbook Mono",monospace;font-size:9px;color:var(--muted)}
+.auth-screen{max-width:460px;margin:70px auto;padding:0 24px;text-align:center}.auth-screen h1{font-family:"Trenchbook Display",sans-serif;font-weight:800;font-size:64px;line-height:.94;text-transform:uppercase;margin:18px 0}.auth-screen>p:not(.section-label){font-size:13px;color:var(--muted);line-height:1.6}.auth-screen #clerk-sign-in{margin:28px auto 12px;display:flex;justify-content:center}.auth-screen #auth-status{min-height:22px;font-size:11px}.auth-screen #auth-retry{margin:16px auto}
+.auth-signed-out .view-switch,.auth-signed-out .profile-picker,.auth-signed-out #workspace,.auth-signed-out #overview,.auth-signed-out #mobile-share,.auth-signed-out #loading,.auth-signed-out #error{display:none!important}
+@media(max-width:760px){.account-controls>span{display:none}.auth-screen{margin-top:38px}.auth-screen h1{font-size:54px}.app-header:has(.account-controls:not([hidden])){gap:10px}}
 @font-face{font-family:"Trenchbook Serif";src:url('/assets/fonts/InstrumentSerif-Italic.ttf') format('truetype');font-style:italic;font-weight:400;font-display:swap}
 @font-face{font-family:"Trenchbook Display";src:url('/assets/fonts/BarlowCondensed-ExtraBold.ttf') format('truetype');font-weight:800;font-display:swap}
 @font-face{font-family:"Trenchbook Sans";src:url('/assets/fonts/DM-Sans.ttf') format('truetype');font-weight:100 900;font-display:swap}

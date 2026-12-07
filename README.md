@@ -116,6 +116,12 @@ Each HTTP payload is capped at 150 KB; the candidate pool is capped at 36 cards.
 
 Facts, actual rendered wording, policy and model determine the paid-decision cache key. Styling-only renderer changes with identical wording and facts reuse decisions. Ordinary wrap reads, chapter navigation, exports and manual selection never call the model. The renderer text snapshot is cached locally too. `curate --refresh` explicitly requests new judgments. CLI and worker arithmetic use the same decimal precision. Fomo collection runs the editor when configured; skip it with `--no-editorial` or a job's `editorial: false`. Editorial requests have a separate budget from source ingestion.
 
+Successful curation also saves the complete deck under `.cache/editorial/<wrap-id>/completed.json`.
+The reader serves that saved selection and its aligned recap until another successful
+curation replaces it. Later wording or design changes cannot silently reopen the
+larger candidate deck. An explicit curation run still builds the current candidates
+and checks their paid-decision cache; a failed refresh preserves the completed wrap.
+
 Frank's verified v2 pass used two requests, 45,852 input tokens and 102 free output tokens: estimated $0.00091704 at $0.02 per million input tokens. Perplexity chose the identity-first deck and four new headline variants. The deck remains eight cards and has no repeated position IDs between story chapters. Its complete text matched all eight browser-rendered cards. A real backend replay reused 124 provider-cache responses and made zero model requests.
 
 Before/after payloads, frozen renderer files, matching browser captures, PNG exports and verification receipts are in `outputs/baglore-editorial-v2-2026-12-06/`. All 125 Python tests pass, including original-copy visibility, full-deck review, trade deduplication, immutable position values, recap alignment, manual edits, cache reuse and thread consistency. Aryan’s completed two-stage pass used 46,472 input tokens and 132 free output tokens, estimated at $0.00092944; it selected ten cards including the full Fomo thesis, reciprocal follows, a public Pump call and a losing Fomo position. Earlier timed-out requests have unknown billing and are excluded from that completed-pass estimate. Human preference and share-rate improvements have not been measured. The current implementation is local; no deployment has been performed.

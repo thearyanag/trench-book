@@ -8,25 +8,35 @@ const backend = defineContainer({
   observability: { enabled: true },
 });
 
-export default defineConfig({
+export default defineConfig(({mode}) => {
+const localAuth = mode === 'auth-development';
+const workerName = localAuth ? 'trenchbook-auth-dev' : 'baglore';
+return {
   worker: {
-    name: 'baglore',
+    name: workerName,
     entrypoint,
     compatibilityDate: '2026-12-07',
-    workersDev: true,
+    workersDev: false,
     previewUrls: false,
+    domains: localAuth ? [] : ['trenchbook.fun'],
     env: {
       STATE: bindings.r2({ name: 'baglore-state' }),
-      PREVIEW_PASSWORD: bindings.secret(),
-      COINGECKO_API_KEY: bindings.secret(),
-      PERPLEXITY_API_KEY: bindings.secret(),
-      PUMP_COOKIE: bindings.secret(),
-      PUMP_USER_AGENT: bindings.secret(),
-      FOMO_COOKIE: bindings.secret(),
-      FOMO_USER_AGENT: bindings.secret(),
-      BACKEND: bindings.durableObject({ worker: 'baglore', exportName: 'BagloreBackend' }),
+      AUTH_PROVIDER: bindings.text('clerk'),
+      // Public keys belong to separate development and production instances.
+      CLERK_PUBLISHABLE_KEY: bindings.text(localAuth ? 'pk_test_YW1wbGUtY2hvdy03NDU0LmNsZXJrLmFjY291bnRzLmRldiQ' : 'pk_live_Y2xlcmsudHJlbmNoYm9vay5mdW4k'),
+      CLERK_SECRET_KEY: bindings.secret(),
+      CLERK_AUTHORIZED_PARTIES: bindings.text(localAuth ? 'http://localhost:8787' : 'https://trenchbook.fun'),
+      CLERK_ADMIN_USER_IDS: bindings.text(''),
+      LOCAL_BACKEND_ORIGIN: bindings.text(localAuth ? 'http://127.0.0.1:8766' : ''),
+      COINGECKO_API_KEY: localAuth ? bindings.text('') : bindings.secret(),
+      PERPLEXITY_API_KEY: localAuth ? bindings.text('') : bindings.secret(),
+      PUMP_COOKIE: localAuth ? bindings.text('') : bindings.secret(),
+      PUMP_USER_AGENT: localAuth ? bindings.text('') : bindings.secret(),
+      FOMO_COOKIE: localAuth ? bindings.text('') : bindings.secret(),
+      FOMO_USER_AGENT: localAuth ? bindings.text('') : bindings.secret(),
+      BACKEND: bindings.durableObject({ worker: workerName, exportName: 'BagloreBackend' }),
     },
-    exports: { BagloreBackend: exports.durableObject({ storage: 'sqlite', container: backend }) },
+    exports: { BagloreBackend: exports.durableObject({ storage: 'sqlite', container: localAuth ? undefined : backend }) },
     observability: {
       enabled: true,
       headSamplingRate: 0.1,
@@ -34,5 +44,6 @@ export default defineConfig({
       traces: { enabled: true, headSamplingRate: 0.05 },
     },
   },
-  containers: [backend],
+  containers: localAuth ? [] : [backend],
+};
 });

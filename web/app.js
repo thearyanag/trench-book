@@ -1,4 +1,5 @@
 import {renderXSummary} from './x-summary.js';
+import {authFetch,startAuthentication} from './auth.js';
 import {renderCard,describeCard,surfaceFor,esc,hoursFor} from './cards.js';
 import {createSceneMotion,storyDuration} from './motion.js';
 import {recapSelection} from './recap.js';
@@ -106,7 +107,7 @@ async function loadWrap(id){
  music.pause();
  const token=++requestToken;state.playing=false;cancelAnimationFrame(state.animation);sceneMotion.clear();$('card-frame').replaceChildren();$('loading').hidden=false;$('workspace').hidden=true;$('overview').hidden=true;$('mobile-share').hidden=true;$('error').hidden=true;
  try{
-  const response=await fetch('/api/wraps/'+encodeURIComponent(id));if(!response.ok)throw Error('Wrap unavailable');const data=await response.json();if(token!==requestToken)return;
+  const response=await authFetch('/api/wraps/'+encodeURIComponent(id));if(!response.ok)throw Error('Wrap unavailable');const data=await response.json();if(token!==requestToken)return;
   await Promise.all([document.fonts.load('800 80px "Trenchbook Display"'),document.fonts.load('500 24px "Trenchbook Mono"'),document.fonts.load('italic 400 33px "Trenchbook Serif"')]);
   await document.fonts.ready;
   state.wrap=data;state.selected=new Set(data.defaultSelection);state.index=0;state.timezone=data.period.timezone||'UTC';
@@ -117,7 +118,7 @@ async function loadWrap(id){
  }
 }
 async function boot(){
- try{const response=await fetch('/api/wraps');if(!response.ok)throw Error();profiles=await response.json();$('profile-select').innerHTML=profiles.map(p=>`<option value="${esc(p.id)}">${esc(p.profile.name)}</option>`).join('');const wanted=new URL(location.href).searchParams.get('wrap');await loadWrap(profiles.some(p=>p.id===wanted)?wanted:profiles[0].id)}catch{$('loading').hidden=true;$('error').hidden=false}
+ try{const response=await authFetch('/api/wraps');if(!response.ok)throw Error();profiles=await response.json();$('profile-select').innerHTML=profiles.map(p=>`<option value="${esc(p.id)}">${esc(p.profile.name)}</option>`).join('');const wanted=new URL(location.href).searchParams.get('wrap');await loadWrap(profiles.some(p=>p.id===wanted)?wanted:profiles[0].id)}catch{$('loading').hidden=true;$('error').hidden=false}
 }
 
 function openMoments(){
@@ -246,4 +247,10 @@ document.addEventListener('keydown',e=>{if(!state.wrap||document.querySelector('
 let resumeMotionOnVisible=false;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resumeMotionOnVisible=!sceneMotion.isPaused();pause()}else if(resumeMotionOnVisible){sceneMotion.resume();resumeMotionOnVisible=false}});
 window.addEventListener('pagehide',event=>{pause();sceneMotion.clear();if(!event.persisted)music.dispose()});
-boot();
+void startAuthentication({onSignedIn:boot,onSignedOut:()=>{
+ ++requestToken;pause();state.wrap=null;state.selected=new Set();
+ document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+ $('video-preview').pause();$('video-preview').removeAttribute('src');
+ for(const id of ['workspace','overview','mobile-share','loading','error'])$(id).hidden=true;
+ $('card-frame').replaceChildren();$('overview-grid').replaceChildren();
+}});

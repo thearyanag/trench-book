@@ -21,7 +21,17 @@
       <button id="overview-view" aria-pressed="false" aria-label="Overview"><span data-icon="grid" aria-hidden="true"></span><span>Overview</span></button>
     </div>
     <label class="profile-picker"><span id="profile-avatar" class="profile-avatar">L</span><span class="profile-select-wrap"><span class="profile-label">Public wrap</span><select id="profile-select" aria-label="Choose public wrap"><option>Loading…</option></select></span><span class="select-chevron" aria-hidden="true">⌄</span></label>
+    <div id="account-controls" class="account-controls" hidden><span id="account-access"></span><div id="account-user-button"></div></div>
   </header>
+
+  <section id="auth-screen" class="auth-screen" aria-label="Sign in to Trenchbook" hidden>
+    <p class="section-label">YOUR 2026, ON RECORD</p>
+    <h1>Your year.<br>Your account.</h1>
+    <p>Sign in with X to open your Trenchbook.</p>
+    <div id="clerk-sign-in"></div>
+    <p id="auth-status" role="status" aria-live="polite"></p>
+    <button id="auth-retry" class="button secondary" hidden>Retry sign-in</button>
+  </section>
 
   <div id="loading" class="loading-state"><span class="loading-mark">T</span><p>Loading the record…</p></div>
   <div id="error" class="error-state" hidden><h1>This story couldn’t load.</h1><p>Reload the preview to try again.</p><button id="retry" class="button primary">Try again</button></div>

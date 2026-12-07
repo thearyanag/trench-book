@@ -136,10 +136,40 @@ class EditorialTests(unittest.TestCase):
             editor = Editor(root)
             editor.curate(model, client=FakeDecider())
             before = editor.path(model).read_bytes()
+            completed_before = editor.completed_path(model["id"]).read_bytes()
             client = FakeDecider()
             client.evaluate = lambda m: (_ for _ in ()).throw(EditorialError("invalid-response", "fixture"))
             with self.assertRaises(EditorialError): editor.curate(model, refresh=True, client=client)
             self.assertEqual(editor.path(model).read_bytes(), before)
+            self.assertEqual(editor.completed_path(model["id"]).read_bytes(), completed_before)
+
+    def test_reader_keeps_completed_selection_when_rendered_copy_invalidates_candidate_cache(self):
+        model = frank()
+        with tempfile.TemporaryDirectory() as root:
+            editor = Editor(root)
+            final = editor.curate(model, client=FakeDecider())
+            # The final result is authoritative for reads, even if building a new
+            # candidate fingerprint would no longer find the paid decision.
+            with patch("baglore.ui.ROOT", Path(root)), patch.object(Editor, "cached", side_effect=AssertionError("Candidate fallback")):
+                result = get_wrap(model["id"])
+            self.assertEqual(result["defaultSelection"], final["defaultSelection"])
+            recap = next(c for c in result["cards"] if c["id"] == "summary")
+            expected = next(c for c in final["cards"] if c["id"] == "summary")
+            self.assertEqual(recap["values"]["selectedStoryIds"], expected["values"]["selectedStoryIds"])
+            self.assertEqual(recap["receipts"], expected["receipts"])
+            self.assertEqual(result["editorial"]["status"], "curated")
+            self.assertEqual(result["editorial"]["requests"], 0)
+
+    def test_invalid_completed_deck_cannot_fall_back_to_a_larger_candidate_deck(self):
+        with tempfile.TemporaryDirectory() as root:
+            editor = Editor(root)
+            final = editor.curate(frank(), client=FakeDecider())
+            final["defaultSelection"].remove("summary")
+            with self.assertRaises(EditorialError): editor.save_completed(final)
+            final["id"] = "another-user"
+            atomic_json(editor.completed_path("frankdegods"), final)
+            with patch("baglore.ui.ROOT", Path(root)):
+                with self.assertRaises(EditorialError): get_wrap("frankdegods")
 
     def test_unknown_copy_or_candidate_id_in_cache_is_rejected(self):
         model = frank()

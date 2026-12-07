@@ -40,8 +40,14 @@ def load(path):
 
 
 def get_wrap(slug, editorial=True):
+    from .editorial import Editor
+    # Serve the last successful deck as a snapshot. Candidate cache keys include
+    # rendered copy, so a later design edit must not expand a completed wrap.
+    completed = Editor(ROOT).completed(slug) if editorial else None
     generated=ROOT/'.cache/wraps'/(slug+'.json') if HANDLE.fullmatch(slug) and slug.startswith('wrap-') else None
-    if generated and generated.is_file():
+    if completed is not None:
+        model=completed
+    elif generated and generated.is_file():
         model=load(generated)
         if model.get('id')!=slug:raise ValueError('Generated snapshot identity mismatch')
     elif slug in EXAMPLES:
@@ -61,8 +67,7 @@ def get_wrap(slug, editorial=True):
         if source.get("profile", {}).get("userHandle") != slug:
             raise ValueError("Collected source handle does not match")
         model = build_fomo_wrap(source, include_candidates=True)
-    if editorial:
-        from .editorial import Editor
+    if editorial and model.get('editorial', {}).get('status') != 'curated':
         model = Editor(ROOT).cached(model)
     manifest = WEB / "assets/tokens/manifest.json"
     if manifest.exists():
@@ -82,7 +87,8 @@ def wrap_ids():
     generated=[p.stem for p in sorted((ROOT/'.cache/wraps').glob('wrap-*.json')) if HANDLE.fullmatch(p.stem)]
     examples=[slug for slug,(_,report,data) in EXAMPLES.items() if report.is_file() and data.is_file()
               and (slug!='aryan' or (PERSONAL/'profiles.json').is_file())]
-    return examples + collected + generated
+    completed=[p.parent.name for p in sorted((ROOT/'.cache/editorial').glob('*/completed.json')) if HANDLE.fullmatch(p.parent.name)]
+    return list(dict.fromkeys(examples + collected + generated + completed))
 
 
 def static_path(path):
@@ -150,6 +156,10 @@ class Handler(BaseHTTPRequestHandler):
                 active = any(j['status'] in ('queued','running','waiting-for-browser') for j in tuple(JOBS.jobs.values()))
                 active |= any(j['status'] in ('queued','rendering') for j in tuple(VIDEOS.jobs.values()))
                 self.reply(200,json.dumps({'status':'ready','activeJobs':active}).encode())
+                return
+            if path == '/api/auth/config':
+                # Standalone loopback reader. The Cloudflare gateway owns auth.
+                self.reply(200,b'{"provider":"none"}')
                 return
             if path.startswith('/api/exports/'):
                 parts=path.strip('/').split('/')

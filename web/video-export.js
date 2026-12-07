@@ -1,4 +1,5 @@
 import {makeVideoPlan} from './video-plan.js';
+import {authFetch} from './auth.js';
 
 export const videoLength=seconds=>{const n=Math.round(seconds);return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`};
 
@@ -8,7 +9,7 @@ export function createVideoExporter({getSnapshot,pause,toast}){
  const phases={preparing:'Preparing your cards',rendering:'Animating your story',soundtrack:'Adding your soundtrack',complete:'Your video is ready'};
  async function request(url,options){
   abort=new AbortController();const timeout=setTimeout(()=>abort.abort(),15000);
-  try{const response=await fetch(url,{...options,signal:abort.signal});const data=await response.json();
+  try{const response=await authFetch(url,{...options,signal:abort.signal});const data=await response.json();
    if(!response.ok)throw Error(data.error||'Your video couldn’t be prepared.');return data;
   }finally{clearTimeout(timeout)}
  }
