@@ -70,9 +70,10 @@ The preview password is separate from all provider credentials.
 
 ## Git-triggered deployment
 
-Connect the existing `baglore` Worker to `thearyanag/trench-book`, with production
-branch `main`. Workers Builds triggers on pushes to that branch. Local commits
-must be pushed before Cloudflare receives them.
+The existing `baglore` Worker is connected to `thearyanag/trench-book`, with
+production branch `main`. Workers Builds triggers on pushes to that branch.
+Local commits must be pushed before Cloudflare receives them. The build runs on
+Cloudflare, including the Docker image build.
 
 Use repository root `/` so both `deploy/cloudflare/cloudflare.config.ts` and the
 root Dockerfile/build context remain inside the checkout. The root `.node-version`
