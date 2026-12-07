@@ -1,6 +1,7 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { allowedFile, MAX_FILE, STATE_PREFIX } from './policy.mjs';
 import {authCsp,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin,usesClerk} from './clerk-auth.mjs';
+import {reconcileContainerImage} from './container-lifecycle.mjs';
 
 const PORT = 8080;
 const IDLE_MS = 2 * 60_000;
@@ -67,9 +68,12 @@ export class BagloreBackend extends DurableObject<Env> {
 
   private async ready(origin: string): Promise<void> {
     const container = this.ctx.container!;
+    const image = await reconcileContainerImage(container, PORT);
+    if (image.replaced) console.info(JSON.stringify({event:'container-image-updated'}));
     if (!container.running) {
       await container.interceptOutboundHttp('baglore.storage', this.ctx.exports.StateGateway);
       container.start({ image: container.images.base, instance: 'standard-2', enableInternet: true,
+        labels: {'trenchbook-image': image.label},
         env: containerEnv(this.env, origin) });
       this.ctx.waitUntil(container.monitor().catch(() => {
         console.error(JSON.stringify({ event: 'container-exited' }));

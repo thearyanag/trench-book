@@ -89,7 +89,22 @@ def wrap_ids():
     examples=[slug for slug,(_,report,data) in EXAMPLES.items() if report.is_file() and data.is_file()
               and (slug!='aryan' or (PERSONAL/'profiles.json').is_file())]
     completed=[p.parent.name for p in sorted((ROOT/'.cache/editorial').glob('*/completed.json')) if HANDLE.fullmatch(p.parent.name)]
-    return list(dict.fromkeys(examples + collected + generated + completed))
+    return list(dict.fromkeys(completed + examples + collected + generated))
+
+
+def list_wraps():
+    identities = wrap_ids()
+    records = []
+    for identity in identities:
+        try:
+            model = get_wrap(identity)
+            records.append({key: model[key] for key in ('id', 'profile', 'period')})
+        except (OSError, ValueError, KeyError, RuntimeError):
+            # A broken historical snapshot must not hide the completed decks.
+            logging.exception('Saved wrap %s is unavailable for the index', identity)
+    if identities and not records:
+        raise RuntimeError('No saved wraps are currently readable')
+    return records
 
 
 def static_path(path):
@@ -181,8 +196,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(404, b'{"error":"Job not found"}')
                 return
             if path == "/api/wraps":
-                models = [get_wrap(slug) for slug in wrap_ids()]
-                self.reply(200, json.dumps([{k: m[k] for k in ["id", "profile", "period"]} for m in models]).encode())
+                self.reply(200, json.dumps(list_wraps()).encode())
                 return
             if path.startswith("/api/wraps/"):
                 slug = path.removeprefix("/api/wraps/")

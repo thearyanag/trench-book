@@ -1,0 +1,50 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {reconcileContainerImage} from '../src/container-lifecycle.mjs';
+
+function fixture({running=true, current='old-image', health={activeJobs:false}, status=200}={}) {
+  const vm={running,images:{base:'new-image'},destroyed:0,healthChecks:0,
+    info:{image:current,labels:{}},
+    inspect:async()=>vm.info,
+    getTcpPort:()=>({fetch:async()=>{vm.healthChecks++;return Response.json(health,{status});}}),
+    destroy:async()=>{vm.destroyed++;vm.running=false;},
+  };
+  return vm;
+}
+
+test('only an outdated, confirmed idle VM is replaced',async()=>{
+  const vm=fixture();const result=await reconcileContainerImage(vm,8080);
+  assert.equal(result.replaced,true);assert.equal(vm.destroyed,1);assert.equal(vm.running,false);
+});
+
+test('current images and known release labels do not restart healthy VMs',async()=>{
+  const current=fixture({current:'new-image'});
+  assert.equal((await reconcileContainerImage(current,8080)).replaced,false);
+  assert.equal(current.healthChecks,0);assert.equal(current.destroyed,0);
+  const labeled=fixture();
+  const stopped=fixture({running:false});
+  labeled.info.labels['trenchbook-image']=(await reconcileContainerImage(stopped,8080)).label;
+  assert.equal((await reconcileContainerImage(labeled,8080)).replaced,false);
+  assert.equal(labeled.destroyed,0);
+});
+
+test('active or unknown job state preserves the previous VM',async()=>{
+  for (const health of [{activeJobs:true},{}, {activeJobs:'false'}]) {
+    const vm=fixture({health});const result=await reconcileContainerImage(vm,8080);
+    assert.equal(result.deferred,true);assert.equal(vm.destroyed,0);assert.equal(vm.running,true);
+  }
+});
+
+test('an unhealthy backend is never destroyed without confirming job state',async()=>{
+  const vm=fixture({status:503});
+  await assert.rejects(reconcileContainerImage(vm,8080),/Cannot safely check/);
+  assert.equal(vm.destroyed,0);
+});
+
+test('a stopped VM can start the selected release without inspecting a previous VM',async()=>{
+  const vm=fixture({running:false});
+  vm.inspect=()=>{throw Error('No previous VM');};
+  const result=await reconcileContainerImage(vm,8080);
+  assert.equal(result.replaced,false);assert.equal(vm.destroyed,0);
+  assert.match(result.label,/^[a-f0-9]{32}$/);
+});

@@ -24,14 +24,39 @@
     <div id="account-controls" class="account-controls" hidden><span id="account-access"></span><div id="account-user-button"></div></div>
   </header>
 
-  <section id="auth-screen" class="auth-screen" aria-label="Sign in to Trenchbook" hidden>
-    <p class="section-label">YOUR 2026, ON RECORD</p>
-    <h1>Your year.<br>Your account.</h1>
-    <p>Sign in with X to open your Trenchbook.</p>
-    <div id="clerk-sign-in"></div>
-    <p id="auth-status" role="status" aria-live="polite"></p>
-    <button id="auth-retry" class="button secondary" hidden>Retry sign-in</button>
-  </section>
+  <main id="auth-screen" class="auth-screen" aria-label="Sign in to Trenchbook" hidden>
+    <div class="auth-frame">
+      <header class="auth-header">
+        <a class="auth-wordmark" href="/" aria-label="Trenchbook home">TRENCHBOOK ’26</a>
+        <span class="auth-plate">PLATE 00 · ENTRANCE</span>
+        <span class="auth-archive">VERIFIED 2026 ARCHIVE</span>
+        <span class="auth-mobile-plate">PLATE 00</span>
+      </header>
+      <div class="auth-stage">
+        <div class="auth-art" aria-hidden="true">
+          <img class="auth-engraving auth-columns" src="/assets/art/core/columns.png" alt="" loading="lazy">
+          <img class="auth-engraving auth-nike" src="/assets/art/core/winged-nike.png" alt="" loading="lazy">
+        </div>
+        <div class="auth-editorial">
+          <p class="auth-edition">EDITION ’26</p>
+          <h1 class="auth-headline">YOUR 2026.<br>ON RECORD.</h1>
+          <p class="auth-subtitle">Every win, every scar, every conviction — bound into one book.</p>
+          <div class="auth-gate">
+            <div id="clerk-sign-in"></div>
+            <div id="auth-placeholder" class="auth-placeholder" aria-hidden="true" hidden></div>
+            <p id="auth-status" class="sr-only" role="status" aria-live="polite"></p>
+            <button id="auth-retry" type="button" hidden>Retry sign-in</button>
+          </div>
+          <p class="auth-reassurance">X SIGN-IN ONLY · READ-ONLY · NO WALLET SIGNING</p>
+        </div>
+      </div>
+      <footer class="auth-footer">
+        <span>9:16 STORY POSTERS</span>
+        <span>16:9 X SUMMARY CARD</span>
+        <span>16 SPECIAL EDITIONS · FULL-WRAP MP4</span>
+      </footer>
+    </div>
+  </main>
 
   <div id="loading" class="loading-state"><span class="loading-mark">T</span><p>Loading the record…</p></div>
   <div id="error" class="error-state" hidden><h1>This story couldn’t load.</h1><p>Reload the preview to try again.</p><button id="retry" class="button primary">Try again</button></div>

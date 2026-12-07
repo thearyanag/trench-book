@@ -2,6 +2,17 @@
 // Only the publishable key comes from the app; secret keys stay on the server.
 let clerk=null,clerkEnabled=false;
 
+const gateChrome={background:'transparent',border:'none',boxShadow:'none'};
+const gateAppearance={
+ elements:{
+  cardBox:{...gateChrome,padding:0,width:'100%'},
+  card:{...gateChrome,padding:0,width:'100%'},
+  footer:gateChrome,
+  footerAction:gateChrome,
+  socialButtonsBlockButton:{backgroundColor:'#00E878',color:'#09090B',borderRadius:'2px'}
+ }
+};
+
 export async function authFetch(path,options={}) {
  const target=new URL(path,location.href);
  if(target.origin!==location.origin)throw Error('Authenticated requests must stay on this app');
@@ -26,19 +37,32 @@ function script(src,attributes={}) {
 export async function startAuthentication({onSignedIn,onSignedOut}) {
  const screen=document.getElementById('auth-screen'),status=document.getElementById('auth-status');
  const controls=document.getElementById('account-controls'),userButton=document.getElementById('account-user-button');
- const signIn=document.getElementById('clerk-sign-in');
+ const signIn=document.getElementById('clerk-sign-in'),placeholder=document.getElementById('auth-placeholder');
+ const retry=document.getElementById('auth-retry');
  let previous,authMounted=null,userMounted=false;
+ const finishLoading=()=>{
+  mounted.disconnect();
+  placeholder.hidden=true;
+  signIn.removeAttribute('aria-busy');
+  status.textContent='';
+ };
+ const mounted=new MutationObserver(()=>{
+  if(signIn.querySelector('.cl-cardBox'))finishLoading();
+ });
  const unmountAuth=()=>{
+  finishLoading();
   if(authMounted==='sign-up')clerk.unmountSignUp(signIn);
   if(authMounted==='sign-in')clerk.unmountSignIn(signIn);
   authMounted=null;
  };
  const fail=error=>{
   onSignedOut();screen.hidden=false;document.body.classList.add('auth-signed-out');
+  finishLoading();
+  status.classList.remove('sr-only');
   status.textContent=error.message||'Sign-in could not connect. Please retry.';
-  document.getElementById('auth-retry').hidden=false;
+  retry.hidden=false;
  };
- document.getElementById('auth-retry').addEventListener('click',()=>location.reload());
+ retry.addEventListener('click',()=>location.reload());
  try{
   const response=await fetch('/api/auth/config');
   // Standalone loopback readers and older password-protected previews have no
@@ -50,15 +74,19 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
   const origin=new URL(config.frontendOrigin);
   if(origin.protocol!=='https:'||origin.pathname!=='/'||origin.search||origin.hash)throw Error('Invalid sign-in configuration');
   clerkEnabled=true;screen.hidden=false;document.body.classList.add('auth-signed-out');
+  placeholder.hidden=false;
+  signIn.setAttribute('aria-busy','true');
   status.textContent='Connecting to X sign-in…';
   await script(origin.origin+'/npm/@clerk/ui@1/dist/ui.browser.js');
   await script(origin.origin+'/npm/@clerk/clerk-js@6/dist/clerk.browser.js',{'data-clerk-publishable-key':config.publishableKey});
   clerk=window.Clerk;
   await clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor},signInUrl:'/sign-in',signUpUrl:'/sign-up',
    signInFallbackRedirectUrl:'/',signUpFallbackRedirectUrl:'/',
+   localization:{socialButtonsBlockButton:'Continue with X'},
    appearance:{variables:{colorPrimary:'#00E878',colorBackground:'#111114',colorText:'#F2EFE9',colorInputBackground:'#1A1A1E',
     colorInputText:'#F2EFE9',borderRadius:'4px',fontFamily:'"Trenchbook Sans", sans-serif'},
-    elements:{cardBox:{boxShadow:'none'},card:{boxShadow:'none',border:'1px solid #303036'}}}});
+    elements:{cardBox:{boxShadow:'none'},card:{boxShadow:'none',border:'1px solid #303036'}},
+    signIn:gateAppearance,signUp:gateAppearance}});
   async function changed(){
    const id=clerk.session?.id||null;
    if(id===previous)return;previous=id;
@@ -66,11 +94,11 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
     onSignedOut();screen.hidden=false;controls.hidden=true;document.body.classList.add('auth-signed-out');
     if(userMounted){clerk.unmountUserButton(userButton);userMounted=false;}
     if(!authMounted){
+     mounted.observe(signIn,{childList:true,subtree:true});
      authMounted=location.pathname==='/sign-up'?'sign-up':'sign-in';
      if(authMounted==='sign-up')clerk.mountSignUp(signIn,{routing:'hash',forceRedirectUrl:'/',signInForceRedirectUrl:'/'});
      else clerk.mountSignIn(signIn,{routing:'hash',forceRedirectUrl:'/',signUpForceRedirectUrl:'/'});
     }
-    status.textContent='Continue with your X account.';
     return;
    }
    const checked=await authFetch('/api/auth/session');
