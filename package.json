@@ -1,0 +1,10 @@
+{
+  "name": "baglore-video-runtime",
+  "private": true,
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "puppeteer-core": "25.19.0"
+  }
+}

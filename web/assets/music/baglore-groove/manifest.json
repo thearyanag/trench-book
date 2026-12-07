@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "name": "Baglore groove",
+  "bpm": 104,
+  "bars": 8,
+  "sampleRate": 44100,
+  "channels": 2,
+  "frames": 814154,
+  "duration": 18.46154195011338,
+  "crossfadeSeconds": 1.1538461538461537,
+  "files": {
+    "full": "full.wav",
+    "light": "light.wav",
+    "sparse": "sparse.wav"
+  },
+  "arrangements": {
+    "full": {
+      "weights": {
+        "music": 1,
+        "bass": 1,
+        "drums": 1
+      },
+      "peak": 0.879974365234375,
+      "rmsDbfs": -16.867473602294922,
+      "seamJump": 0.0,
+      "sha256": "89fbe2ec936b32aec69cf1a570cdd252482c772a99d296d29cdd4ccc740b8bea",
+      "bytes": 3256660
+    },
+    "light": {
+      "weights": {
+        "music": 1,
+        "bass": 0.82,
+        "drums": 0.24
+      },
+      "peak": 0.565521240234375,
+      "rmsDbfs": -20.821664810180664,
+      "seamJump": 0.0,
+      "sha256": "33b4c1ee18174e5918f48cd3ecbf2c9cc4d1f7b7dc788c62e4b7a25b94520d43",
+      "bytes": 3256660
+    },
+    "sparse": {
+      "weights": {
+        "music": 1,
+        "bass": 0.28,
+        "drums": 0
+      },
+      "peak": 0.485931396484375,
+      "rmsDbfs": -23.528141021728516,
+      "seamJump": 0.0,
+      "sha256": "8ca5aa7ae70e05e61adf559a0761617e0cce06659202bd3d2c8ae2b8a54cb25f",
+      "bytes": 3256660
+    }
+  }
+}

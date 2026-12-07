@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!baglore/
+!baglore/**
+!scripts/
+!scripts/render_wrap_video.mjs
+!scripts/card_text.mjs
+!web/
+!web/**
+web/prototypes/
+web/prototypes/**
+**/__pycache__/
+**/*.pyc
+**/node_modules/
