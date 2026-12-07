@@ -3,6 +3,7 @@ import argparse
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import logging
 import mimetypes
 import os
 from pathlib import Path
@@ -196,6 +197,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.reply(200, target.read_bytes(), mimetypes.guess_type(target.name)[0] or "application/octet-stream")
         except (OSError, ValueError, KeyError, RuntimeError):
+            logging.exception('Failed to serve reader path %s',path)
             self.reply(500, b'{"error":"Wrap data is unavailable"}')
 
     def do_POST(self):
