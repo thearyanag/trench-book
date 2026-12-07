@@ -5,21 +5,20 @@ export function describeFomoCard(card,wrap,state,money){
   case'cover':return`${who}’s Fomo story. ${v.positions.toLocaleString()} returned ${wrap.historyLabel} positions closed in 2026, across ${v.tokens} tokens.`;
   case'fomo-top-five':return`${card.outcome==='loss'?'Biggest losses':'Biggest wins'} among returned closed positions: ${card.positions.map(p=>p.token.label+(state.amounts?' '+money(p.reportedPnl,true,true):'')).join(', ')}. Realized position results reported by Fomo; fetched records only.`;
   case'fomo-position':return`${card.token.label}: ${money(v.reportedPnl,state.amounts,true)} realized position result, reported by Fomo.`;
-  case'fomo-repeat':return`${card.token.label} appeared in ${v.count} closed Fomo positions in 2026.`;
+  case'fomo-repeat':case'fomo-returning':return`${card.token.label} appeared in ${v.count} closed Fomo positions in 2026.`;
   case'fomo-thesis':return`${card.token.label}: “${v.quote}”${v.showEngagement===false?'':' '+v.likes+' likes'}${state.amounts?', '+money(v.reportedPnl,true,true)+' realized position result · Fomo.':'.'}`;
   case'fomo-seasons':return`Your busiest closing month was ${new Date(v.busiest.month+'-15T12:00:00Z').toLocaleDateString('en-US',{month:'long',timeZone:'UTC'})}: ${v.busiest.positions} returned closed positions.`;
   case'fomo-people':return`Observed reciprocal follows on Fomo: ${v.profiles.map(p=>'@'+p.handle).join(', ')}. A partial public snapshot.`;
   case'fomo-audience':return`${who} has ${v.followers.toLocaleString()} followers on Fomo at this snapshot. This is a current count, not yearly growth.`;
-  case'summary':return`${who}’s 2026 Fomo story: ${v.positions.toLocaleString()} returned ${wrap.historyLabel} closed positions, ${v.tokens} tokens${v.highlight?'; '+(v.recapAligned?'featured win ':'biggest win ')+v.highlight.token.label+' '+money(v.highlight.reportedPnl,state.amounts,true):''}${v.toughest?'; '+(v.recapAligned?'featured loss ':'toughest trade ')+v.toughest.token.label+' '+money(v.toughest.reportedPnl,state.amounts,true):''}. Position results reported by Fomo.`;
+  case'summary':return`${who}’s 2026 Fomo story: ${Number(v.positions).toLocaleString('en-US')} returned ${wrap.historyLabel} closed positions, ${Number(v.tokens).toLocaleString('en-US')} tokens${v.highlight?'; '+(v.recapAligned?'featured win ':'biggest win ')+v.highlight.token.label+' '+money(v.highlight.reportedPnl,state.amounts,true):''}${v.toughest?'; '+(v.recapAligned?'featured loss ':'toughest trade ')+v.toughest.token.label+' '+money(v.toughest.reportedPnl,state.amounts,true):''}. Position results reported by Fomo.`;
   default:return card.description;
  }
 }
 
 export function fomoContent(card,wrap,state,h){
- const {text,head,posterHead,label,rule,note,tokenLogo,tokenPill,profileAvatar,money,price,pct,date,th}=h,v=card.values;
- const integer=n=>Number(n).toLocaleString('en-US');
+ const {text,head,posterHead,ledgerHead,label,rule,note,tokenLogo,tokenPill,profileAvatar,money,price,pct,date,th,
+  mono,integer,panel,dividers,statsPanel,mutualDirectory,repeatLedger,recapPoster}=h,v=card.values;
  const day=s=>date(s,{timeZone:wrap.period.timezone});
- const positionLabel=wrap.historyLabel==='spot'?'Spot positions closed':wrap.historyLabel+' positions closed';
  const own={handle:wrap.profile.handle.slice(1),avatarUrl:state.handle?wrap.profile.avatarUrl:null};
  const owner=(cx,cy,size)=>profileAvatar(state.handle?own:{handle:'?',avatarUrl:null},cx,cy,size);
  const tone=value=>value==null||!Number.isFinite(Number(value))?th.soft:Number(value)<0?th.loss:Number(value)>0?th.gain:th.ink;
@@ -27,7 +26,6 @@ export function fomoContent(card,wrap,state,h){
  switch(card.kind){
   case'fomo-top-five':{
    const height=44+card.positions.length*72,bottom=364+height;
-   const mono={family:'Mono'};
    out=posterHead(card.outcome==='loss'?['THE','TUITION.']:['THE','WINNERS.'],188,126,{leading:.86})
     +`<rect x="32" y="364" width="476" height="${height}" fill="#F2EFE9" stroke="${th.tableInk}" stroke-width="1.5"/>`
     +`<path d="M84 364V${bottom}M292 364V${bottom}" stroke="${th.tableInk}" stroke-opacity=".68"/>`
@@ -51,28 +49,59 @@ export function fomoContent(card,wrap,state,h){
    if(v.basis!=null)out+=label('Fomo cost basis',316,617)+text(money(v.basis,state.amounts),316,655,27,th.ink,{weight:650,width:192});
    if(v.entryPrice!=null||v.exitPrice!=null)out+=rule(730)+label('Average entry',32,772)+label('Average exit',508,772,'end')+text(price(v.entryPrice,state.amounts),32,807,26,th.ink,{weight:650,width:220})+text(price(v.exitPrice,state.amounts),508,807,26,v.entryPrice!=null&&v.exitPrice!=null?tone(Number(v.exitPrice)-Number(v.entryPrice)):th.ink,{weight:650,anchor:'end',width:220});
    out+=note([day(v.openedAt)+' – '+day(v.closedAt)+' · '+card.token.network],858);break;
-  case'fomo-repeat':
-   out=head(['BACK FOR','MORE.'],205,68)+tokenPill(card.token,32,355,210)+text(v.count,32,525,138,th.ink,{display:true})+label('closed Fomo positions',34,574);
-   v.episodes.forEach((p,i)=>{const y=633+i*69;out+=`<g data-motion="row" data-order="${i}">`+text('Opened · '+day(p.openedAt),32,y,18,th.soft)+text('Closed · '+day(p.closedAt),508,y,18,th.ink,{anchor:'end'})+rule(y+24)+'</g>'});out+=note(['Closed positions · Fomo'],866);break;
+  case'fomo-repeat':case'fomo-returning':return repeatLedger(true);
   case'fomo-seasons':{
-   out=head(['MORE THAN','ONE ERA.'],205,68)+text(new Date(v.busiest.month+'-15T12:00:00Z').toLocaleDateString('en-US',{month:'long',timeZone:'UTC'}).toUpperCase(),32,436,75,th.ink,{display:true,width:475})+label('Your busiest month for closing positions',34,475);
-   const max=Math.max(1,...v.months.map(m=>m.positions)),bw=29,gap=(476-v.months.length*bw)/Math.max(1,v.months.length-1);
-   v.months.forEach((m,i)=>{const x=32+i*(bw+gap),height=Math.max(2,m.positions/max*189);out+=`<rect data-motion="bar" data-axis="y" data-order="${i}" x="${x}" y="${738-height}" width="${bw}" height="${height}" rx="3" fill="${th.ink}" fill-opacity="${m.month===v.busiest.month?1:.4}"/>`+text(m.month.slice(5),x+bw/2,768,13,th.soft,{anchor:'middle'})});
-   out+=text(v.busiest.positions,32,844,58,th.ink,{display:true})+label('positions closed in that month',140,840);break;
+   const monthName=(month,style)=>new Date(month+'-15T12:00:00Z').toLocaleDateString('en-US',{month:style,timeZone:'UTC'}).toUpperCase();
+   const year=v.busiest.month.slice(0,4),singleYear=v.months.every(m=>m.month.startsWith(year+'-'));
+   const byMonth=new Map(v.months.map(m=>[m.month,m.positions]));
+   const months=singleYear?Array.from({length:12},(_,i)=>{
+    const month=year+'-'+String(i+1).padStart(2,'0');
+    return {month,positions:byMonth.get(month)||0};
+   }):v.months;
+   const peak=integer(v.busiest.positions),secondary=Math.max(0,...months.filter(m=>m.month!==v.busiest.month).map(m=>m.positions));
+   const active=months.filter(m=>m.positions>0).length;
+   const total=v.positions??months.reduce((sum,m)=>sum+Number(m.positions),0);
+   const share=total?Number(v.busiest.positions/total).toLocaleString('en-US',{style:'percent',maximumFractionDigits:1}):'0%';
+   const banner=`${monthName(v.busiest.month,'long')}${singleYear?'':' '+year}`;
+   out=ledgerHead(['MORE THAN','ONE ERA.'],174,114)
+    +statsPanel([[banner,'PEAK CLOSING MONTH',th.gain],[peak,'POSITIONS']],316,136,326,78)
+    +panel(476,312,th.panel,.35)
+    +text('MONTHLY CLOSED POSITIONS'+(singleYear?' · '+year:''),48,508,15,th.ink,{...mono,width:326})
+    +`<rect x="385" y="489" width="107" height="27" fill="none" stroke="${th.gain}" stroke-opacity=".7"/>`
+    +text('PEAK: '+peak,438.5,507,13,th.gain,{...mono,anchor:'middle',width:95})
+    +dividers('M48 555H492M48 618H492M48 681H492',.12)+dividers('M48 744H492',.55);
+   const step=444/months.length,bw=step*.72;
+   months.forEach(({month,positions},i)=>{
+    const high=month===v.busiest.month,cx=48+(i+.5)*step;
+    const height=positions?Math.max(3,positions/Math.max(1,v.busiest.positions)*181):1;
+    const opacity=high ? 1 : !positions ? .23 : positions===secondary ? .72 : .42;
+    out+=`<rect data-motion="bar" data-axis="y" data-order="${i}" x="${cx-bw/2}" y="${744-height}" width="${bw}" height="${height}" fill="${high?th.gain:th.ink}" fill-opacity="${opacity}"/>`;
+    if(high)out+=text(peak,cx,733-height,15,th.gain,{...mono,anchor:'middle',width:step});
+    if(singleYear||i%Math.ceil(months.length/12)===0)out+=text(monthName(month,'short'),cx,768,13,high?th.gain:th.ink,{...mono,anchor:'middle',width:step});
+   });
+   out+=rule(814,.55)
+    +text(`${integer(active)} ACTIVE MONTH${active===1?'':'S'}`,32,855,17,th.ink,{...mono,width:200})
+    +text(`${share} CLOSED IN ${banner}`,508,855,17,th.ink,{...mono,anchor:'end',width:270});
+   break;
   }
-  case'fomo-people':
-   out=head(['IN YOUR','ORBIT.'],205,68);
-   if(v.profiles.length===1){const p=v.profiles[0];out+=profileAvatar(p,270,488,148)+text('@'+p.handle,270,616,43,th.ink,{weight:650,anchor:'middle',width:470})+text('You follow each other on Fomo.',270,663,22,th.soft,{anchor:'middle',width:470})+rule(722)+note(['A familiar face in your Fomo story.'],777)}
-   else v.profiles.slice(0,4).forEach((p,i)=>{const y=355+i*113;out+=`<g data-motion="row" data-order="${i}">`+profileAvatar(p,66,y+30,59)+text('@'+p.handle,113,y+30,28,th.ink,{weight:650,width:390})+label('You follow each other',113,y+58)+'</g>'});
-   out+=note(['Observed reciprocal follows · Fomo'],865);break;
-  case'fomo-audience':
-   out=head(['WATCHING','THE TAPE.'],205,68)+owner(80,420,96)+text(state.handle?wrap.profile.handle:'Your Fomo profile',146,429,28,th.ink,{weight:650,width:358})+text(integer(v.followers),32,607,118,th.ink,{display:true,width:476})+label('followers on Fomo today',34,647)+rule(699);
-   if(v.rank)out+=text('TOP '+v.rank,32,790,65,th.ink,{display:true,width:260})+label('all-time Fomo badge',34,825);
-   out+=text(v.following,358,790,65,th.ink,{display:true,width:150})+label('following',360,825)+note(['Your audience on '+day(v.observedAt)+'.'],869);break;
-  case'summary':
-   out=head(['2026','ON','RECORD.'],205,73)+text('Closed positions on record.',34,416,23,th.soft,{width:470})+text(integer(v.positions),32,525,88,th.ink,{display:true,width:285})+label(positionLabel,34,558)+text(v.tokens,350,525,83,th.ink,{display:true,width:157})+label('tokens',352,558)+rule(601);
-   [{position:v.highlight,label:v.recapAligned?'Featured win':'Biggest win',y:654},{position:v.toughest,label:v.recapAligned?'Featured loss':'Toughest trade',y:752}].forEach(({position:p,label:title,y})=>{if(p)out+=tokenLogo(p.token,56,y-4,45)+text(p.token.label,91,y-5,30,th.ink,{display:true,width:175})+label(title,93,y+21)+text(money(p.reportedPnl,state.amounts,true),508,y,42,tone(p.reportedPnl),{display:true,anchor:'end',width:234})});
-   out+=note([v.socialBadgeLabel||'Position results reported by Fomo.'],866);break;
+  case'fomo-people':return mutualDirectory(true);
+  case'fomo-audience':{
+   const following=[v.following==null?'—':integer(v.following),'FOLLOWING'];
+   const audience=v.rank?[[`TOP ${integer(v.rank)}`,'ALL-TIME FOMO BADGE'],following]:[following];
+   out=head(['WATCHING','THE TAPE.'],175,80)+owner(80,409,96)
+    +text(state.handle?wrap.profile.handle:'Your Fomo profile',146,420,28,th.ink,{weight:650,width:358})
+    +text(integer(v.followers),32,607,118,th.ink,{display:true,width:476})
+    +text('FOLLOWERS ON FOMO TODAY',34,648,17,th.ink,mono)
+    +statsPanel(audience,688,143,270,72)+note(['Your audience on '+day(v.observedAt)+'.'],869);
+   break;
+  }
+  case'summary':{
+   const stats=[[integer(v.positions),'POSITIONS CLOSED'],[integer(v.tokens),'TOKENS TRADED']];
+   const exhibits=[[v.highlight,v.recapAligned?'Featured win':'Biggest win'],[v.toughest,v.recapAligned?'Featured loss':'Toughest trade']]
+    .filter(([position])=>position).map(([position,title])=>({title,token:position.token,metric:money(position.reportedPnl,state.amounts,true),
+     color:tone(position.reportedPnl),source:'Fomo · reported result'}));
+   return recapPoster({stats,exhibits,status:v.socialBadgeLabel||'Position results reported by Fomo.'});
+  }
  }
  return out;
 }

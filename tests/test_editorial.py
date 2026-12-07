@@ -194,9 +194,18 @@ class EditorialTests(unittest.TestCase):
         repeat = rows["fomo-returning"]
         self.assertEqual(repeat["copyOptions"]["original"], ["BACK FOR", "MORE."])
         self.assertIn("37", repeat["actualCardText"]["text"])
-        self.assertIn("all-time Fomo badge", rows["fomo-audience"]["actualCardText"]["text"])
+        self.assertIn("ALL-TIME FOMO BADGE", rows["fomo-audience"]["actualCardText"]["text"])
+        self.assertIn("1,479", rows["summary"]["actualCardText"]["text"])
+        self.assertEqual(rows["fomo-thesis"]["actualCardText"]["headline"], ["CALLED IT."])
         self.assertIn("+27,566.2%", rows["fomo-thesis"]["actualCardText"]["text"])
         self.assertIn("+$411,089.48", rows["fomo-thesis"]["actualCardText"]["text"])
+
+    def test_single_line_editorial_thesis_is_split_at_the_sentence_boundary(self):
+        model = frank()
+        thesis = next(c for c in model["cards"] if c["id"] == "fomo-thesis")
+        thesis["editorialHeadline"] = ["YOUR WORDS. ON RECORD."]
+        rows = {c["id"]: c for c in candidate_state(model)["candidates"]}
+        self.assertEqual(rows["fomo-thesis"]["actualCardText"]["headline"], ["YOUR WORDS.", "ON RECORD."])
 
     def test_complete_deck_review_sees_no_repeated_trades_and_matching_recap(self):
         client = FakeDecider()
