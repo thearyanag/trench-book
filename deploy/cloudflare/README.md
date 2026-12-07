@@ -68,6 +68,28 @@ cloud resources. `--initial` creates the new bucket and transfers that enrollmen
 it requires explicit authorization for these credential payloads and destination.
 The preview password is separate from all provider credentials.
 
+## Git-triggered deployment
+
+Connect the existing `baglore` Worker to `thearyanag/trench-book`, with production
+branch `main`. Workers Builds triggers on pushes to that branch. Local commits
+must be pushed before Cloudflare receives them.
+
+Use repository root `/` so both `deploy/cloudflare/cloudflare.config.ts` and the
+root Dockerfile/build context remain inside the checkout. The root `.node-version`
+pins the Node release needed by the `cf` CLI.
+
+- Build command: `npm ci && npm --prefix deploy/cloudflare ci && npm run check:cloudflare`
+- Deploy command: `npm run deploy:cloudflare`
+- Non-production branch deployments: disabled for this container-backed Worker.
+- Build caching: enabled.
+
+The check script validates Python syntax, self-contained cloud/runtime tests,
+JavaScript syntax, Worker binding types and Worker policy tests. The full local
+suite also uses ignored historical datasets, so it is not the clean-checkout CI
+command. Build credentials authorize deployment; the seven provider/preview
+runtime secrets stay on the existing Worker. Do not upload `.env.local`, run the
+initial bootstrap, or pass `--secrets-file` during Git-triggered deployments.
+
 ## Host verification
 
 Confirm unauthorized requests return 401. Through authenticated requests, verify

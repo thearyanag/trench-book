@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "deploy": "cf deploy",
     "check": "cf workers types && tsc --noEmit",
     "test": "node --test tests/*.test.mjs"
   },

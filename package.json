@@ -1,6 +1,10 @@
 {
   "name": "baglore-video-runtime",
   "private": true,
+  "scripts": {
+    "check:cloudflare": "sh scripts/check_cloudflare.sh",
+    "deploy:cloudflare": "npm --prefix deploy/cloudflare run deploy"
+  },
   "engines": {
     "node": ">=22.19.0"
   },
