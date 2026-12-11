@@ -311,7 +311,8 @@ class EditorialTests(unittest.TestCase):
                     if k.endswith("_supported"):v["noul"]=.1
                 return response
             client.review_decks=reject
-            with self.assertRaises(EditorialError):editor.curate(model,refresh=True,client=client)
+            result=editor.curate(model,refresh=True,client=client)
+            self.assertTrue(result['editorial']['retainedAfterRejectedReview'])
             self.assertEqual(editor.path(model).read_bytes(),before)
 
     def test_retry_after_deck_failure_reuses_completed_candidate_judgments(self):

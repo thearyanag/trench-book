@@ -43,7 +43,7 @@ def load(path):
 
 
 def get_wrap(slug, editorial=True):
-    from .editorial import Editor
+    from .editorial import Editor, is_publishable
     # Serve the last successful deck as a snapshot. Candidate cache keys include
     # rendered copy, so a later design edit must not expand a completed wrap.
     completed = Editor(ROOT).completed(slug) if editorial else None
@@ -70,7 +70,7 @@ def get_wrap(slug, editorial=True):
         if source.get("profile", {}).get("userHandle") != slug:
             raise ValueError("Collected source handle does not match")
         model = build_fomo_wrap(source, include_candidates=True)
-    if editorial and model.get('editorial', {}).get('status') != 'curated':
+    if editorial and not is_publishable(model):
         model = Editor(ROOT).cached(model)
     manifest = WEB / "assets/tokens/manifest.json"
     if manifest.exists():

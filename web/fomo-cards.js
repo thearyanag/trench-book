@@ -38,7 +38,7 @@ export function fomoContent(card,wrap,state,h){
      +text(p.token.label,p.token.logoUrl?134:100,y+45,30,th.tableInk,{display:true,width:p.token.logoUrl?145:179})
      +text(money(p.reportedPnl,state.amounts,true),494,y+44,25,tone(p.reportedPnl),{...mono,anchor:'end',width:189})+'</g>';
    });
-   if(card.outcome==='loss')out+=`<rect x="32" y="796" width="476" height="78" fill="${th.ink}"/>`+text('PAID IN FULL.',270,857,64,'#F2EFE9',{display:true,condense:true,anchor:'middle',width:440});
+   if(card.outcome==='loss')out+=`<rect x="32" y="796" width="476" height="78" fill="${th.ink}"/>`+text(card.factualCopy?'ON RECORD.':'PAID IN FULL.',270,857,64,'#F2EFE9',{display:true,condense:true,anchor:'middle',width:440});
    break;
   }
   case'fomo-position':

@@ -285,7 +285,7 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
    case'soulmate':
     content=storyHead('soulmate',{},205,68);
     content+=tokenLogo(card.token,76,411,88)+text(ticker,137,440,86,th.ink,{display:true,width:370})+tradeRhythm(card.tradeDays);
-    content+=text(v.swap_transactions,32,770,90,th.ink,{display:true})+text('trades',34,800,18,th.ink)+text(v.active_days,347,770,90,th.ink,{display:true})+text('trading days',349,800,18,th.ink)+note(['You kept finding your way back.'],856);
+    content+=text(v.swap_transactions,32,770,90,th.ink,{display:true})+text('trades',34,800,18,th.ink)+text(v.active_days,347,770,90,th.ink,{display:true})+text('trading days',349,800,18,th.ink)+note([card.factualCopy?'Your trading activity, on record.':'You kept finding your way back.'],856);
     break;
    case'top-five':
     content=storyHead('top-five',{},210,73);

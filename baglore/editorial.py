@@ -25,6 +25,7 @@ DECK_REVIEW_POLICY = "complete-evidence-v1"
 MAX_CANDIDATES = 36
 MAX_BYTES = 150_000
 MAX_CARDS = 10
+SUPPORT_THRESHOLD = .8
 
 # The model returns these IDs, never authored prose or substituted numbers.
 COPY = {
@@ -212,8 +213,9 @@ class Decider:
                     raw = response.read(2_000_001)
                 if len(raw) > 2_000_000:
                     raise EditorialError("invalid-response", "Perplexity's decision response exceeded the size limit")
-                answers, usage = validate_response(json.loads(raw), questions)
-                return {"answers": answers, "usage": usage}
+                reply = json.loads(raw)
+                answers, usage = validate_response(reply, questions)
+                return {"answers": answers, "usage": usage, "rawResponse": reply}
             except HTTPError as error:
                 status, retry = error.code, error.headers.get("Retry-After", "1")
                 error.close()
@@ -443,12 +445,34 @@ def reviewed_result(options, review):
     preferred = answers["preferred"]["choice"]
     if preferred not in options:
         raise EditorialError("invalid-response", "Deck review returned an unknown sequence")
-    valid = [key for key in options if finite(answers[key+"_supported"]["noul"],0,1) >= .8]
+    valid = [key for key in options if finite(answers[key+"_supported"]["noul"],0,1) >= SUPPORT_THRESHOLD]
     if not valid:
         raise EditorialError("deck-review-rejected", "The whole-deck review did not approve a supported sequence; existing decisions were preserved")
     if preferred not in valid:
         preferred = max(valid, key=lambda key: finite(answers[key+"_quality"]["score"],0,4))
     return deepcopy(options[preferred]), preferred
+
+
+def reviewed_or_fallback(model, decisions, options, review):
+    try:
+        result, chosen = reviewed_result(options, review)
+        return result, chosen, 'curated', None
+    except EditorialError as error:
+        if error.code != 'deck-review-rejected': raise
+    from .fallback import build
+    result, checks = build(model, decisions, SUPPORT_THRESHOLD)
+    return result, 'supported_fallback', 'supported-fallback', checks
+
+
+def is_publishable(model):
+    meta = model.get('editorial', {})
+    if not isinstance(meta, dict): return False
+    status = meta.get('status')
+    if status == 'curated': return True
+    if status == 'supported-fallback':
+        from .fallback import valid_completed
+        return valid_completed(model, SUPPORT_THRESHOLD)
+    return False
 
 
 class Editor:
@@ -477,7 +501,7 @@ class Editor:
         cards = model.get("cards", [])
         ids = [c["id"] for c in cards]
         selected = model.get("defaultSelection", [])
-        if (model.get("id") != identity or model.get("editorial", {}).get("status") != "curated"
+        if (model.get("id") != identity or not is_publishable(model)
                 or len(ids) != len(set(ids)) or not 2 <= len(selected) <= MAX_CARDS
                 or selected[0] != "cover" or selected[-1] != "summary"
                 or len(selected) != len(set(selected)) or not set(selected) <= set(ids)):
@@ -510,9 +534,15 @@ class Editor:
                 raise EditorialError("invalid-cache", "The editorial cache belongs to a different model or policy")
             if plan.get("deckReviewPolicy") != DECK_REVIEW_POLICY:
                 raise EditorialError("invalid-cache", "The saved deck was reviewed under a different evidence contract")
-            result, chosen = reviewed_result(deck_options(model, plan["decisions"]), plan["deckReview"])
+            result, chosen, status, checks = reviewed_or_fallback(model, plan['decisions'], deck_options(model, plan['decisions']), plan['deckReview'])
+            if status == 'supported-fallback':
+                from .fallback import FALLBACK_POLICY
+                if plan.get('fallbackPolicy') != FALLBACK_POLICY or plan.get('fallbackChecks') != checks:
+                    raise EditorialError('invalid-cache', 'The saved fallback belongs to different supported-fact rules')
             result["editorial"] = {k: plan[k] for k in ("model", "policy", "generatedAt", "usage", "estimatedCostUsd", "fingerprint")}
-            result["editorial"].update(status="curated", cacheHit=True, requests=0, selectedDeck=chosen, review=plan["deckReview"]["answers"])
+            result["editorial"].update(status=status, cacheHit=True, requests=0, selectedDeck=chosen, review=plan["deckReview"]["answers"])
+            if checks is not None:
+                result['editorial'].update(fallbackPolicy=plan['fallbackPolicy'], fallbackChecks=checks, fallbackReason='deck-review-rejected')
             return result
         except (OSError, ValueError, KeyError, TypeError, EditorialError):
             return {**model, "editorial": {"status": "invalid-cache", "model": MODEL}}
@@ -523,7 +553,7 @@ class Editor:
         with (path.parent / ".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             existing = self.cached(model)
-            if not refresh and existing["editorial"]["status"] == "curated":
+            if not refresh and is_publishable(existing):
                 self.save_completed(existing)
                 return existing
             client = client or Decider(self.env_file)
@@ -557,15 +587,32 @@ class Editor:
             options = deck_options(model, decisions)
             review = client.review_decks(options)
             deck_seconds=time.perf_counter()-deck_began
-            result, chosen = reviewed_result(options, review)
+            state, questions = deck_review_request(options)
+            atomic_json(path.with_suffix('.deck-review.json'), {'model':MODEL, 'policy':DECK_REVIEW_POLICY,
+                'fingerprint':path.stem, 'generatedAt':now(), 'request':{'state':state,'questions':questions}, 'response':review})
+            try:
+                result, chosen = reviewed_result(options, review)
+                status, checks = 'curated', None
+            except EditorialError as error:
+                if error.code != 'deck-review-rejected': raise
+                if existing['editorial']['status'] == 'curated':
+                    existing['editorial'].update(cacheHit=True, requests=client.requests, retainedAfterRejectedReview=True)
+                    self.save_completed(existing)
+                    return existing
+                result, chosen, status, checks = reviewed_or_fallback(model, decisions, options, review)
             usage = {k: response["usage"][k] + review["usage"][k] for k in ("input_tokens", "output_tokens")}
             plan = {"model": MODEL, "policy": POLICY, "fingerprint": path.stem, "generatedAt": now(), "decisions": decisions,
                     "deckReview":review, "deckReviewPolicy":DECK_REVIEW_POLICY,
                     "selectedDeck":chosen, "stageUsage":{"candidates":response["usage"],"deck":review["usage"]},
                     "usage": usage, "estimatedCostUsd": str(Decimal(usage["input_tokens"]) * Decimal("0.02") / 1_000_000)}
+            if checks is not None:
+                from .fallback import FALLBACK_POLICY
+                plan.update(fallbackPolicy=FALLBACK_POLICY, fallbackChecks=checks)
             atomic_json(path, plan)
             result["editorial"] = {k: plan[k] for k in ("model", "policy", "generatedAt", "usage", "estimatedCostUsd", "fingerprint")}
-            result["editorial"].update(status="curated", cacheHit=False, requests=client.requests, selectedDeck=chosen, review=review["answers"])
+            result["editorial"].update(status=status, cacheHit=False, requests=client.requests, selectedDeck=chosen, review=review["answers"])
+            if checks is not None:
+                result['editorial'].update(fallbackPolicy=plan['fallbackPolicy'], fallbackChecks=checks, fallbackReason='deck-review-rejected')
             result['editorial']['candidateCacheHit']=phase_cache_hit
             result['editorial']['stageSeconds']={'candidates':round(candidate_seconds,6),'deck':round(deck_seconds,6)}
             self.save_completed(result)

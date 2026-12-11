@@ -93,12 +93,30 @@ class IngestionJobs:
             job = self.jobs.get(identity)
             if not job or job.get('owner') != user_id(owner):
                 raise KeyError(identity)
+            job = self._recovered(job)
             return self._personal(job)
+
+    def _recovered(self, job):
+        """Adopt a completed operator replay without restarting running collectors."""
+        if job['status'] not in ('failed', 'insufficient-data', 'interrupted'):
+            return job
+        try:
+            saved = json.loads((self.folder / (job['id'] + '.json')).read_text())
+            if not isinstance(saved, dict) or not isinstance(saved.get('recovery'), dict): return job
+            if (saved.get('id') != job['id'] or saved.get('owner') != job.get('owner')
+                    or saved.get('status') != 'complete' or saved.get('inputs') != job.get('inputs')
+                    or saved.get('recovery', {}).get('mode') != 'saved-data-editorial-only'):
+                return job
+            self.library.get(job['owner'], saved['wrapId'])
+            self.jobs[job['id']] = saved
+            return saved
+        except (OSError, ValueError, KeyError, TypeError, FlowError):
+            return job
 
     def list_for(self, owner):
         owner = user_id(owner)
         with self.lock:
-            return [self._personal(j) for j in sorted(self.jobs.values(), key=lambda j: j['createdAt'], reverse=True)
+            return [self._personal(self._recovered(j)) for j in sorted(self.jobs.values(), key=lambda j: j['createdAt'], reverse=True)
                     if j.get('owner') == owner][:30]
 
     def _add(self, job):
@@ -165,6 +183,8 @@ class IngestionJobs:
             self._update(identity,status='running',startedAt=now())
             kwargs={'env_file':self.env_file} if self.env_file else {}
             result=generate_wrap(self.root,options,progress=lambda **values:self._update(identity,**values),**kwargs)
+            if result.get('editorial', {}).get('status') == 'insufficient-supported-cards':
+                raise InsufficientData(result['editorial']['message'])
             if self.jobs[identity].get('owner'):
                 saving=time.perf_counter()
                 model = self.wrap_loader(result['wrapId'])

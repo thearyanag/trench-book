@@ -1,5 +1,7 @@
 """Private, immutable editions associated with the account that requested them."""
 from copy import deepcopy
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 from pathlib import Path
@@ -33,6 +35,15 @@ class UserLibrary:
     def _folder(self, owner):
         return self.folder / user_id(owner)
 
+    @contextmanager
+    def _write_lock(self, owner):
+        # The server and a bounded operator recovery can save for the same owner.
+        folder = self._folder(owner)
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with (folder / '.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
     def _index(self, owner):
         path = self._folder(owner) / 'index.json'
         if not path.is_file():
@@ -53,7 +64,8 @@ class UserLibrary:
 
     def save(self, owner, model):
         owner = user_id(owner)
-        if model.get('editorial', {}).get('status') != 'curated':
+        from .editorial import is_publishable
+        if not is_publishable(model):
             raise FlowError('editing-unavailable', 'We could not finish choosing your chapters. Please retry.', 503)
         selection = model.get('defaultSelection', [])
         ids = [card['id'] for card in model.get('cards', [])]
@@ -66,7 +78,7 @@ class UserLibrary:
         frozen['sourceWrapId'] = frozen['id']
         frozen['id'] = identity
         frozen['snapshotId'] = snapshot_id(frozen)
-        with self.lock:
+        with self.lock, self._write_lock(owner):
             index = self._index(owner)
             existing = next((r for r in index['wraps'] if r['id'] == identity), None)
             if not existing:

@@ -41,6 +41,9 @@ def main():
     curate.add_argument("--refresh", action="store_true", help="Request fresh decisions instead of reusing an identical snapshot")
     curate.add_argument("--dry-run", action="store_true", help="Inspect the bounded request without calling a model")
     curate.add_argument("--output", help="Save the public edited wrap model for inspection")
+    recover=commands.add_parser('recover-wrap',help='Finish a failed account-owned job using an already completed saved-data editorial replay')
+    recover.add_argument('--job',required=True);recover.add_argument('--source',required=True)
+    recover.add_argument('--apply',action='store_true',help='Save to the original requester; without this flag only validate the recovery')
     configure = commands.add_parser("configure-access", help="Store a provider credential locally without command-line or chat exposure")
     configure.add_argument("--platform", choices=["pump", "fomo"], required=True)
     configure.add_argument("--kind", choices=["api-key", "cookie", "access-token"], required=True)
@@ -87,6 +90,17 @@ def main():
     calculate.add_argument("dataset");calculate.add_argument("--participants",help="JSON list of public trader reports; no signup or permission flag required")
     calculate.add_argument("--output",required=True)
     args=parser.parse_args()
+    if args.command=='recover-wrap':
+        import os
+        from .recovery import recover_wrap
+        if os.environ.get('BAGLORE_DURABLE_STORAGE') == '1':
+            from .storage import configure
+            configure(Path(__file__).resolve().parents[1])
+        try:
+            print(json.dumps(recover_wrap(Path(__file__).resolve().parents[1],args.job,args.source,args.apply)))
+        except (OSError,ValueError,RuntimeError,KeyError) as error:
+            parser.exit(2,str(error)+'\n')
+        return
     if args.command=='generate-wrap':
         from .pipeline import generate_wrap
         options={'wallet':args.wallet,'pump':args.pump,'fomo':args.fomo,'from':args.from_date,'to':args.to,
