@@ -2,6 +2,7 @@ import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { allowedFile, MAX_FILE, STATE_PREFIX } from './policy.mjs';
 import {authCsp,backendRequest,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin,usesClerk} from './clerk-auth.mjs';
 import {containerReleaseLabels,reconcileContainerImage} from './container-lifecycle.mjs';
+import {recoveryCommand} from './recovery.mjs';
 
 const PORT = 8080;
 const IDLE_MS = 2 * 60_000;
@@ -104,6 +105,18 @@ export class BagloreBackend extends DurableObject<Env> {
       });
       const output = await process.output();
       if (output.exitCode !== 0) return json({ error: 'Access diagnostics could not run' }, 503);
+      return json(JSON.parse(new TextDecoder().decode(output.stdout)));
+    }
+    if (source.pathname === '/__ops/recover' && request.method === 'POST') {
+      if (request.headers.get('Origin') !== source.origin) return json({error:'Use the same origin'},403);
+      let command: string[];
+      try { command = recoveryCommand(await request.json()); }
+      catch { return json({error:'Use an exact saved job, source snapshot, and apply flag'},400); }
+      const process = await this.ctx.container!.exec(command, {cwd:'/app',user:'node:node',
+        env:{BAGLORE_DURABLE_STORAGE:'1'},signal:AbortSignal.timeout(90_000)});
+      const output = await process.output();
+      if (output.exitCode !== 0) return json({error:'Saved-data recovery failed',exitCode:output.exitCode,
+        detail:new TextDecoder().decode(output.stderr).trim().slice(0,1000)},500);
       return json(JSON.parse(new TextDecoder().decode(output.stdout)));
     }
     if (source.pathname === '/__ops/restart' && request.method === 'POST') {
