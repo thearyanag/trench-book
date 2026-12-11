@@ -97,6 +97,12 @@ test('requester headers are overwritten from verified sessions, with no admin gr
  assert.equal(requiresAdmin('/api/ingestion/jobs/private','GET'),true);
 });
 
+test('backend release headers come from the invoking Worker, not the client',()=>{
+ const spoofed=new Request(origin+'/health',{headers:{'X-Trenchbook-Release':'client-version'}});
+ assert.equal(backendRequest(spoofed,null,false).headers.get('X-Trenchbook-Release'),null);
+ assert.equal(backendRequest(spoofed,null,false,'worker-version').headers.get('X-Trenchbook-Release'),'worker-version');
+});
+
 
 test('authenticated media previews allow local blobs without opening remote media sources',()=>{
  const policy=authCsp(env);

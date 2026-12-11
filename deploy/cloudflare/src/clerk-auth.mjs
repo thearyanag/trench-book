@@ -36,10 +36,12 @@ export function requiresAdmin(path,method) {
   return path.startsWith('/__ops/')||path.startsWith('/api/ingestion/');
 }
 
-export function backendRequest(request, principal, generationEnabled) {
+export function backendRequest(request, principal, generationEnabled, versionId = '') {
   const headers=new Headers(request.headers);
   headers.delete('X-Trenchbook-User');headers.delete('X-Trenchbook-Generation');
   headers.delete('X-Trenchbook-Gateway');
+  headers.delete('X-Trenchbook-Release');
+  if(versionId)headers.set('X-Trenchbook-Release',versionId);
   if(principal?.userId)headers.set('X-Trenchbook-User',principal.userId);
   headers.set('X-Trenchbook-Generation',principal&&generationEnabled?'1':'0');
   return new Request(request,{headers});

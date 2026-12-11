@@ -5,7 +5,7 @@ import {reconcileContainerImage} from './container-lifecycle.mjs';
 
 const PORT = 8080;
 const IDLE_MS = 2 * 60_000;
-function containerEnv(env: Env, origin: string): Record<string, string> {
+function containerEnv(env: Env, origin: string, versionId = ''): Record<string, string> {
   return {
     COINGECKO_API_KEY: env.COINGECKO_API_KEY,
     PERPLEXITY_API_KEY: env.PERPLEXITY_API_KEY,
@@ -16,7 +16,7 @@ function containerEnv(env: Env, origin: string): Record<string, string> {
     BAGLORE_SECRET_ENV: '1',
     BAGLORE_DURABLE_STORAGE: '1',
     BAGLORE_PUBLIC_ORIGIN: origin,
-    TRENCHBOOK_RELEASE: env.CF_VERSION_METADATA.id,
+    TRENCHBOOK_RELEASE: versionId,
   };
 }
 const json = (value: unknown, status = 200) => Response.json(value, {
@@ -67,15 +67,15 @@ export class BagloreBackend extends DurableObject<Env> {
     if (ctx.container?.running) ctx.waitUntil(ctx.container.setInactivityTimeout(IDLE_MS));
   }
 
-  private async ready(origin: string): Promise<void> {
+  private async ready(origin: string, versionId: string): Promise<void> {
     const container = this.ctx.container!;
-    const image = await reconcileContainerImage(container, PORT, this.env.CF_VERSION_METADATA.id);
+    const image = await reconcileContainerImage(container, PORT, versionId);
     if (image.replaced) console.info(JSON.stringify({event:'container-image-updated'}));
     if (!container.running) {
       await container.interceptOutboundHttp('baglore.storage', this.ctx.exports.StateGateway);
       container.start({ image: container.images.base, instance: 'standard-2', enableInternet: true,
-        labels: {'trenchbook-image': image.label,'trenchbook-version':this.env.CF_VERSION_METADATA.id},
-        env: containerEnv(this.env, origin) });
+        labels: {'trenchbook-image': image.label,'trenchbook-version':versionId},
+        env: containerEnv(this.env, origin, versionId) });
       this.ctx.waitUntil(container.monitor().catch(() => {
         console.error(JSON.stringify({ event: 'container-exited' }));
       }));
@@ -95,7 +95,7 @@ export class BagloreBackend extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const source = new URL(request.url);
-    this.starting ??= this.ready(source.origin).finally(() => { this.starting = undefined; });
+    this.starting ??= this.ready(source.origin,request.headers.get('X-Trenchbook-Release')||'').finally(() => { this.starting = undefined; });
     await this.starting;
     if (source.pathname === '/__ops/access' && request.method === 'POST') {
       if (request.headers.get('Origin') !== source.origin) return json({ error: 'Use the same origin' }, 403);
@@ -150,7 +150,7 @@ export default {
     const clerk = usesClerk(env);
     if (!clerk) return json({error:'Authentication is not configured'},503);
     if (url.pathname === '/api/auth/config') {
-      try { return json(publicAuthConfig(env)); }
+      try { return json({...publicAuthConfig(env),release:env.CF_VERSION_METADATA?.id||null}); }
       catch { return json({error:'Authentication is not configured'},503); }
     }
     let principal: {userId:string;sessionId?:string;isAdmin:boolean}|null = null;
@@ -164,7 +164,7 @@ export default {
     if (requiresAdmin(url.pathname,request.method) && !principal?.isAdmin) return json({error:'Administrator access required'},403);
     if (!['GET','HEAD','POST'].includes(request.method)) return json({error:'Method not allowed'},405);
     try {
-      const trusted = backendRequest(request,principal,env.USER_GENERATION_ENABLED==='1');
+      const trusted = backendRequest(request,principal,env.USER_GENERATION_ENABLED==='1',env.CF_VERSION_METADATA?.id||'');
       const local = localBackend(trusted,env);
       let forwarded = trusted;
       if (['/sign-in','/sign-up','/sso-callback'].includes(url.pathname)) {
@@ -174,9 +174,15 @@ export default {
       const protectedResponse = new Response(response.body,response);
       protectedResponse.headers.set('Content-Security-Policy',authCsp(env));
       protectedResponse.headers.set('Referrer-Policy','strict-origin-when-cross-origin');
+      if(env.CF_VERSION_METADATA?.id)protectedResponse.headers.set('X-Trenchbook-Worker-Version',env.CF_VERSION_METADATA.id);
       return protectedResponse;
-    } catch {
-      console.error(JSON.stringify({ event: 'backend-unavailable' }));
+    } catch (error) {
+      const message=error instanceof Error?error.message:'';
+      const safeReason=['Backend image is not configured','Cannot safely check the previous backend before upgrading','Backend is still starting'].includes(message)
+        || /^Cannot read properties of (?:undefined|null) \(reading 'id'\)$/.test(message)
+        ? message : 'Backend startup or forwarding failed';
+      console.error(JSON.stringify({ event: 'backend-unavailable', errorType:error instanceof Error?error.name:'Unknown',
+        reason:safeReason }));
       return json({ error: 'Baglore is starting. Please retry shortly.' }, 503);
     }
   },
