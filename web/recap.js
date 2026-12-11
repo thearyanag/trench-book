@@ -9,13 +9,26 @@ export function personalRecapStories(cards){
  }
  return stories.slice(0,2);
 }
+function factualRecapStories(cards){
+ const rows=cards.flatMap(card=>{
+  const positions=card.kind==='fomo-position'?[card.values]:card.storyPosition?[card.storyPosition]:card.kind==='fomo-top-five'?card.positions:[];
+  return (positions||[]).filter(p=>Number.isFinite(Number(p.reportedPnl))).map(position=>({card,position}));
+ });
+ const stories=[];
+ for(const loss of [false,true]){
+  const pool=rows.filter(({position})=>(Number(position.reportedPnl)<0)===loss).sort((a,b)=>Math.abs(Number(b.position.reportedPnl))-Math.abs(Number(a.position.reportedPnl)));
+  if(pool.length){const {card,position}=pool[0];stories.push({cardId:card.id,label:loss?'A tougher chapter':'Fomo highlight',type:'money',value:position.reportedPnl,token:position.token,source:'Fomo · reported result'});}
+ }
+ for(const story of personalRecapStories(cards))if(stories.length<2&&!stories.some(s=>s.cardId===story.cardId))stories.push(story);
+ return stories;
+}
 // Keep edited recaps aligned when the reader changes Choose moments.
 export function recapSelection(cards){
  const summary=cards.find(c=>c.id==='summary');
  if(!summary?.values.recapAligned)return cards;
  const moments=cards.filter(c=>!['cover','summary'].includes(c.id));
  if(summary.personalRecap){
-  const stories=personalRecapStories(moments),people=moments.find(c=>['fomo-people','reciprocal'].includes(c.kind));
+  const stories=moments.every(c=>c.factualCopy)?factualRecapStories(moments):personalRecapStories(moments),people=moments.find(c=>['fomo-people','reciprocal'].includes(c.kind));
   const values={...summary.values,stories,selectedStoryIds:moments.map(c=>c.id),socialNote:people?`${people.values.observedCount} observed reciprocal follows`:null};
   const receipts=moments.filter(c=>stories.some(s=>s.cardId===c.id)).flatMap(c=>c.receipts||[]);
   return cards.map(c=>c.id==='summary'?{...c,values,receipts,tokens:stories.map(s=>s.token).filter(Boolean)}:c);
