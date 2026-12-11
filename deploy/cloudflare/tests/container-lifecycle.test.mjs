@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {reconcileContainerImage} from '../src/container-lifecycle.mjs';
+import {VERSION_LABEL,containerReleaseLabels,reconcileContainerImage} from '../src/container-lifecycle.mjs';
 
 function fixture({running=true, current='old-image', health={activeJobs:false}, status=200}={}) {
   const vm={running,images:{base:'new-image'},destroyed:0,healthChecks:0,
@@ -51,18 +51,29 @@ test('a stopped VM can start the selected release without inspecting a previous 
 
 test('a new Worker version replaces an idle VM even if image references match',async()=>{
   const vm=fixture({current:'new-image'});
-  vm.info.labels['trenchbook-version']='previous-worker-version';
+  vm.info.labels[VERSION_LABEL]='previous-worker-version';
   const result=await reconcileContainerImage(vm,8080,'current-worker-version');
   assert.equal(result.replaced,true);assert.equal(vm.destroyed,1);
   const current=fixture({current:'new-image'});
-  current.info.labels['trenchbook-version']='current-worker-version';
+  current.info.labels=containerReleaseLabels(await reconcileContainerImage(fixture({running:false}),8080,'current-worker-version'));
   assert.equal((await reconcileContainerImage(current,8080,'current-worker-version')).replaced,false);
   assert.equal(current.healthChecks,0);
 });
 
 test('a new Worker version still preserves active jobs',async()=>{
   const vm=fixture({current:'new-image',health:{activeJobs:true}});
-  vm.info.labels['trenchbook-version']='previous-worker-version';
+  vm.info.labels[VERSION_LABEL]='previous-worker-version';
   const result=await reconcileContainerImage(vm,8080,'current-worker-version');
   assert.equal(result.deferred,true);assert.equal(vm.destroyed,0);
+});
+
+test('release labels fit native container byte limits, including full Worker UUIDs',async()=>{
+ const image=await reconcileContainerImage(fixture({running:false}),8080,'9e0356e1-a476-433d-8291-f2ffff6d7c27');
+ const labels=containerReleaseLabels(image);
+ assert.equal(Object.keys(labels).length,2);
+ for(const [key,value] of Object.entries(labels)){
+  assert.ok(Buffer.byteLength(key)<=16,'native label names have a 16-byte limit');
+  assert.ok(Buffer.byteLength(value)<=32,'release label values stay within 32 bytes');
+ }
+ assert.match(labels[VERSION_LABEL],/^[a-f0-9]{32}$/);
 });

@@ -1,7 +1,7 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { allowedFile, MAX_FILE, STATE_PREFIX } from './policy.mjs';
 import {authCsp,backendRequest,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin,usesClerk} from './clerk-auth.mjs';
-import {reconcileContainerImage} from './container-lifecycle.mjs';
+import {containerReleaseLabels,reconcileContainerImage} from './container-lifecycle.mjs';
 
 const PORT = 8080;
 const IDLE_MS = 2 * 60_000;
@@ -74,7 +74,7 @@ export class BagloreBackend extends DurableObject<Env> {
     if (!container.running) {
       await container.interceptOutboundHttp('baglore.storage', this.ctx.exports.StateGateway);
       container.start({ image: container.images.base, instance: 'standard-2', enableInternet: true,
-        labels: {'trenchbook-image': image.label,'trenchbook-version':versionId},
+        labels: containerReleaseLabels(image),
         env: containerEnv(this.env, origin, versionId) });
       this.ctx.waitUntil(container.monitor().catch(() => {
         console.error(JSON.stringify({ event: 'container-exited' }));
@@ -180,6 +180,7 @@ export default {
       const message=error instanceof Error?error.message:'';
       const safeReason=['Backend image is not configured','Cannot safely check the previous backend before upgrading','Backend is still starting'].includes(message)
         || /^Cannot read properties of (?:undefined|null) \(reading 'id'\)$/.test(message)
+        || /^Label (?:names|values) cannot exceed \d+ bytes \(index \d+\)$/.test(message)
         ? message : 'Backend startup or forwarding failed';
       console.error(JSON.stringify({ event: 'backend-unavailable', errorType:error instanceof Error?error.name:'Unknown',
         reason:safeReason }));
