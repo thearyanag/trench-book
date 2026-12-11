@@ -16,6 +16,7 @@ function containerEnv(env: Env, origin: string): Record<string, string> {
     BAGLORE_SECRET_ENV: '1',
     BAGLORE_DURABLE_STORAGE: '1',
     BAGLORE_PUBLIC_ORIGIN: origin,
+    TRENCHBOOK_RELEASE: env.CF_VERSION_METADATA.id,
   };
 }
 const json = (value: unknown, status = 200) => Response.json(value, {
@@ -68,12 +69,12 @@ export class BagloreBackend extends DurableObject<Env> {
 
   private async ready(origin: string): Promise<void> {
     const container = this.ctx.container!;
-    const image = await reconcileContainerImage(container, PORT);
+    const image = await reconcileContainerImage(container, PORT, this.env.CF_VERSION_METADATA.id);
     if (image.replaced) console.info(JSON.stringify({event:'container-image-updated'}));
     if (!container.running) {
       await container.interceptOutboundHttp('baglore.storage', this.ctx.exports.StateGateway);
       container.start({ image: container.images.base, instance: 'standard-2', enableInternet: true,
-        labels: {'trenchbook-image': image.label},
+        labels: {'trenchbook-image': image.label,'trenchbook-version':this.env.CF_VERSION_METADATA.id},
         env: containerEnv(this.env, origin) });
       this.ctx.waitUntil(container.monitor().catch(() => {
         console.error(JSON.stringify({ event: 'container-exited' }));

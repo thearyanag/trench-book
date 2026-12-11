@@ -24,6 +24,11 @@ Verify these paths and persistence on the deployed version before inviting users
   `standard-2` Linux container on demand and stops it after two idle minutes.
 - Durable Object alarms check active jobs every 30 seconds so closing a browser
   does not terminate collection or rendering.
+- Container labels include the deployed Worker version ID from the native version
+  metadata binding. An idle VM from another release is replaced even when runtime
+  image aliases match. Active or unknown job state defers replacement. `/health`
+  reports the version received by the running Python process, so a successful
+  Worker build can be checked against the actual backend release.
 - R2 bucket `baglore-state` is private. The container reaches its Worker binding
   through `http://baglore.storage`, an outbound intercept with no public route or
   Cloudflare API credential inside the image.

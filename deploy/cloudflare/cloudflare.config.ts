@@ -22,6 +22,7 @@ return {
     env: {
       STATE: bindings.r2({ name: 'baglore-state' }),
       AUTH_PROVIDER: bindings.text('clerk'),
+      CF_VERSION_METADATA: bindings.versionMetadata(),
       // Verified readers can create their own bounded, account-scoped editions.
       USER_GENERATION_ENABLED: bindings.text('1'),
       // Public keys belong to separate development and production instances.

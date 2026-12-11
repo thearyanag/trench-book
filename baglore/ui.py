@@ -229,7 +229,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/health':
                 active = any(j['status'] in ('queued','running','waiting-for-browser') for j in tuple(JOBS.jobs.values()))
                 active |= any(j['status'] in ('queued','rendering') for j in tuple(VIDEOS.jobs.values()))
-                self.reply(200,json.dumps({'status':'ready','activeJobs':active}).encode())
+                health={'status':'ready','activeJobs':active}
+                if os.environ.get('TRENCHBOOK_RELEASE'):health['release']=os.environ['TRENCHBOOK_RELEASE']
+                self.reply(200,json.dumps(health).encode())
                 return
             if path == '/api/auth/config':
                 if getattr(self.server, 'local_preview', False):

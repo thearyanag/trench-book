@@ -48,3 +48,21 @@ test('a stopped VM can start the selected release without inspecting a previous 
   assert.equal(result.replaced,false);assert.equal(vm.destroyed,0);
   assert.match(result.label,/^[a-f0-9]{32}$/);
 });
+
+test('a new Worker version replaces an idle VM even if image references match',async()=>{
+  const vm=fixture({current:'new-image'});
+  vm.info.labels['trenchbook-version']='previous-worker-version';
+  const result=await reconcileContainerImage(vm,8080,'current-worker-version');
+  assert.equal(result.replaced,true);assert.equal(vm.destroyed,1);
+  const current=fixture({current:'new-image'});
+  current.info.labels['trenchbook-version']='current-worker-version';
+  assert.equal((await reconcileContainerImage(current,8080,'current-worker-version')).replaced,false);
+  assert.equal(current.healthChecks,0);
+});
+
+test('a new Worker version still preserves active jobs',async()=>{
+  const vm=fixture({current:'new-image',health:{activeJobs:true}});
+  vm.info.labels['trenchbook-version']='previous-worker-version';
+  const result=await reconcileContainerImage(vm,8080,'current-worker-version');
+  assert.equal(result.deferred,true);assert.equal(vm.destroyed,0);
+});
