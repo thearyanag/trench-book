@@ -188,6 +188,7 @@ body.auth-signed-out :is(.app-header, #workspace, #overview, #mobile-share, #loa
   background: rgb(0 232 120 / .07);
 }
 
+#clerk-sign-in,
 #clerk-sign-in :is(.cl-rootBox, .cl-cardBox, .cl-card, .cl-main) {
   width: 100%;
   min-width: 0;
@@ -242,7 +243,7 @@ body.auth-signed-out :is(.app-header, #workspace, #overview, #mobile-share, #loa
 }
 
 #clerk-sign-in .cl-socialButtonsBlockButton span:has(> .cl-socialButtonsProviderIcon) {
-  flex: none;
+  display: none;
 }
 
 #clerk-sign-in .cl-socialButtonsProviderIcon {
