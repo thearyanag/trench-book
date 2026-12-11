@@ -67,6 +67,20 @@ test('a new Worker version still preserves active jobs',async()=>{
   assert.equal(result.deferred,true);assert.equal(vm.destroyed,0);
 });
 
+test('a matching Worker label cannot hide a stale image map during a deferred update',async()=>{
+  const previous=fixture({running:false});previous.images.base='old-image';
+  // The old coordinator can receive the new Worker's release header before its own code updates.
+  const oldLabels=containerReleaseLabels(await reconcileContainerImage(previous,8080,'current-worker-version'));
+  for(const health of [{activeJobs:false},{activeJobs:true},{},{activeJobs:'false'}]){
+    const vm=fixture({health});vm.info.labels={...oldLabels};
+    const result=await reconcileContainerImage(vm,8080,'current-worker-version');
+    assert.equal(vm.healthChecks,1);
+    assert.equal(result.replaced,health.activeJobs===false);
+    assert.equal(vm.destroyed,health.activeJobs===false?1:0);
+    assert.equal(result.deferred,health.activeJobs!==false);
+  }
+});
+
 test('release labels fit native container byte limits, including full Worker UUIDs',async()=>{
  const image=await reconcileContainerImage(fixture({running:false}),8080,'9e0356e1-a476-433d-8291-f2ffff6d7c27');
  const labels=containerReleaseLabels(image);

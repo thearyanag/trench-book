@@ -16,8 +16,10 @@ export async function reconcileContainerImage(container, port, versionId = '') {
 
   const current = await container.inspect();
   // Runtime image references may keep the same alias across deployments.
-  // A running VM must match the actual Worker version, not just that alias.
+  // A deferred coordinator may start its old image with the new Worker's release header.
+  // Match both fingerprints so a current version label cannot hide that stale image.
   const matches = versionId ? current?.labels?.[VERSION_LABEL] === versionLabel
+      && current?.labels?.['trenchbook-image'] === label
     : current?.image === desired || current?.labels?.['trenchbook-image'] === label;
   if (matches) {
     return {label, versionLabel, replaced: false, deferred: false};
