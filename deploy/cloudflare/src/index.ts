@@ -1,6 +1,6 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { allowedFile, MAX_FILE, STATE_PREFIX } from './policy.mjs';
-import {authCsp,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin,usesClerk} from './clerk-auth.mjs';
+import {authCsp,backendRequest,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin,usesClerk} from './clerk-auth.mjs';
 import {reconcileContainerImage} from './container-lifecycle.mjs';
 
 const PORT = 8080;
@@ -163,10 +163,11 @@ export default {
     if (requiresAdmin(url.pathname,request.method) && !principal?.isAdmin) return json({error:'Administrator access required'},403);
     if (!['GET','HEAD','POST'].includes(request.method)) return json({error:'Method not allowed'},405);
     try {
-      const local = localBackend(request,env);
-      let forwarded = request;
+      const trusted = backendRequest(request,principal,env.USER_GENERATION_ENABLED==='1');
+      const local = localBackend(trusted,env);
+      let forwarded = trusted;
       if (['/sign-in','/sign-up','/sso-callback'].includes(url.pathname)) {
-        url.pathname='/';forwarded=new Request(url,request);
+        url.pathname='/';forwarded=new Request(url,trusted);
       }
       const response = local ? await fetch(local) : await env.BACKEND.getByName('credential-owner-v1').fetch(forwarded);
       const protectedResponse = new Response(response.body,response);

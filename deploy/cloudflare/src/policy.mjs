@@ -6,7 +6,7 @@ export function allowedFile(key) {
   const parts = key.split('/');
   if (parts.some(p => !p || p === '.' || p === '..')) return false;
   if (['.cache/credentials/fomo-session.json', '.cache/credentials/pump-request-headers.json'].includes(key)) return true;
-  const prefixes = ['.cache/wraps/', '.cache/generated-sources/', '.cache/editorial/', '.cache/ingestion-jobs/',
+  const prefixes = ['.cache/wraps/', '.cache/library/', '.cache/generated-sources/', '.cache/editorial/', '.cache/ingestion-jobs/',
     '.cache/pump/', '.cache/fomo/', '.cache/coingecko/', '.cache/pump-profiles/', 'outputs/social/'];
   if (prefixes.some(p => key.startsWith(p)) && key.endsWith('.json')) return true;
   if (['web/assets/tokens/', 'web/assets/profiles/'].some(p => key.startsWith(p))) {

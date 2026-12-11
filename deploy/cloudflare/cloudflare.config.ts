@@ -22,6 +22,8 @@ return {
     env: {
       STATE: bindings.r2({ name: 'baglore-state' }),
       AUTH_PROVIDER: bindings.text('clerk'),
+      // Verified readers can create their own bounded, account-scoped editions.
+      USER_GENERATION_ENABLED: bindings.text('1'),
       // Public keys belong to separate development and production instances.
       CLERK_PUBLISHABLE_KEY: bindings.text(localAuth ? 'pk_test_YW1wbGUtY2hvdy03NDU0LmNsZXJrLmFjY291bnRzLmRldiQ' : 'pk_live_Y2xlcmsudHJlbmNoYm9vay5mdW4k'),
       CLERK_SECRET_KEY: bindings.secret(),

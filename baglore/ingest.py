@@ -1,14 +1,21 @@
 """Bounded, resumable CoinGecko ingestion. No credential values in cache or logs."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from .common import SOL, asset, iso, stamp
+from .concurrency import RequestGate, client_workers, ordered_map
+
+# One process-wide gate also covers separate jobs/clients using the same service.
+# All wrap workers share the key's verified 500 RPM and eight in-flight slots.
+COINGECKO_GATE = RequestGate(per_minute=500, concurrency=8)
 
 
 class FetchError(RuntimeError):
@@ -28,56 +35,121 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class CoinGecko:
-    def __init__(self, key, cache, max_requests=100, refresh=False):
+    def __init__(self, key, cache, max_requests=100, refresh=False, *, gate=None):
         if not key:
             raise FetchError("Missing CoinGecko key")
         self._key=key
         self.cache=Path(cache);self.cache.mkdir(parents=True,exist_ok=True)
         self.max_requests=max_requests;self.requests=0;self.hits=0;self.refresh=refresh
-        self.opener=urllib.request.build_opener(NoRedirect)
+        self.max_workers=8
+        self.gate=gate or COINGECKO_GATE
+        self.opener=None
+        self._local=threading.local()
+        self._lock=threading.Lock()
+        self._paths={}
+        self._stopped=threading.Event()
+        self.request_timings=[]
+        self._origin=time.perf_counter()
+        self._active=self.peak_concurrency=0
 
     def get(self,path,params=None):
         if not path.startswith("/") or path.startswith("//") or "?" in path or "#" in path:
             raise ValueError("Use an API path with separate query parameters")
         url="https://pro-api.coingecko.com/api/v3"+path
         if params:url+="?"+urllib.parse.urlencode(sorted(params.items()))
+        with self._lock:
+            guard=self._paths.setdefault(url,threading.Lock())
+        with guard:
+            return self._get(url,path)
+
+    def _get(self,url,path):
         target=self.cache/(hashlib.sha256(url.encode()).hexdigest()+".json")
         if target.exists() and not self.refresh:
             cached=json.loads(target.read_text())
             if cached.get("http_status")==200:
-                self.hits+=1
+                with self._lock:self.hits+=1
                 return cached["body"]
         for attempt in range(3):
-            if self.requests>=self.max_requests:raise FetchError("Request budget reached; resume with the same cache")
-            self.requests+=1
             request=urllib.request.Request(url,headers={"x-cg-pro-api-key":self._key,"Accept":"application/json","User-Agent":"Baglore-wallet-reader/1.0"})
-            try:
-                with self.opener.open(request,timeout=30) as response:
-                    raw=response.read();status=response.status;retry=None
-            except urllib.error.HTTPError as error:
-                raw=error.read();status=error.code;retry=error.headers.get("Retry-After")
-            except (urllib.error.URLError,TimeoutError,OSError):
+            raw=None;status=None;retry=None
+            if self.opener is None and not hasattr(self._local,'opener'):
+                self._local.opener=urllib.request.build_opener(NoRedirect)
+            with self.gate.slot():
+                if self.gate.wait(self._stopped.is_set) is None:
+                    raise FetchError('CoinGecko requested a longer cooldown; resume later')
+                with self._lock:
+                    if self.requests>=self.max_requests:raise FetchError("Request budget reached; resume with the same cache")
+                    self.requests+=1
+                    self._active+=1
+                    self.peak_concurrency=max(self.peak_concurrency,self._active)
+                began=time.perf_counter()
+                shared_began=self.gate.request_started()
+                try:
+                    with (self.opener or self._local.opener).open(request,timeout=30) as response:
+                        raw=response.read();status=response.status
+                except urllib.error.HTTPError as error:
+                    raw=error.read();status=error.code;retry=error.headers.get("Retry-After");error.close()
+                    if status==429:
+                        cooldown=self._retry_delay(retry,attempt)
+                        self.gate.defer(cooldown)
+                        if cooldown>30:self._stopped.set()
+                except (urllib.error.URLError,TimeoutError,OSError):
+                    pass
+                finally:
+                    self.gate.request_finished(shared_began,status)
+                    category=('wallet-history' if path.endswith(('/trades','/transfers')) else
+                              'wallet-balances' if path.endswith('/balances') else
+                              'candles' if '/ohlcv/' in path else 'metadata')
+                    with self._lock:
+                        self._active-=1
+                        self.request_timings.append({'category':category,'seconds':round(time.perf_counter()-began,6),
+                                                     'startSeconds':round(began-self._origin,6),
+                                                     'endSeconds':round(time.perf_counter()-self._origin,6),
+                                                     'status':status,'attempt':attempt+1})
+            if raw is None:
                 if attempt==2:raise FetchError("CoinGecko request failed") from None
                 time.sleep(2**attempt);continue
             try:body=json.loads(raw.decode().replace(self._key,"[REDACTED]"))
             except (ValueError,UnicodeError):raise FetchError("CoinGecko returned an unreadable response") from None
             if status==200:
-                target.write_text(json.dumps({"url":url,"http_status":status,"body":body,"observed_at":iso(int(time.time()))},indent=2)+"\n")
-                from .storage import persist_file
-                persist_file(target)
+                from .social import atomic_json
+                atomic_json(target,{"url":url,"http_status":status,"body":body,"observed_at":iso(int(time.time()))})
                 return body
             if status in [429,500,502,503,504] and attempt<2:
-                wait=float(retry) if retry and retry.isdigit() else 2**(attempt+1)
+                wait=self._retry_delay(retry,attempt)
                 if wait>30:raise FetchError("Provider requested a longer cooldown; resume later")
-                time.sleep(wait);continue
+                if status!=429:time.sleep(wait)
+                continue
             raise FetchError("CoinGecko HTTP "+str(status))
         raise FetchError("CoinGecko retry budget exhausted")
 
+    @staticmethod
+    def _retry_delay(value,attempt):
+        if value:
+            try:
+                seconds=float(value)
+                if math.isfinite(seconds):return max(0,seconds)
+            except (TypeError,ValueError):
+                from email.utils import parsedate_to_datetime
+                try:return max(0,parsedate_to_datetime(value).timestamp()-time.time())
+                except (ValueError,TypeError,OverflowError):pass
+        return 2**(attempt+1)
+
 
 def fetch_history(client,network,wallet,kind,start,end,max_pages=100):
-    records=[];windows=[];begin=start
+    return _histories(client,network,wallet,[kind],start,end,max_pages)[kind]
+
+
+def _histories(client,network,wallet,kinds,start,end,max_pages):
+    work=[];begin=start
     while begin<end:
-        stop=min(end,begin+30*86400);cursor=None;seen=set();count=0
+        stop=min(end,begin+30*86400)
+        for kind in kinds:work.append((kind,begin,stop))
+        begin=stop
+
+    def window(task):
+        kind,begin,stop=task
+        records=[];cursor=None;seen=set();count=0
         for page in range(max_pages):
             query={"from":str(begin),"to":str(stop),"per_page":300}
             if cursor:query["cursor"]=cursor
@@ -95,9 +167,13 @@ def fetch_history(client,network,wallet,kind,start,end,max_pages=100):
                 raise FetchError("History cursor did not advance")
             seen.add(cursor)
         else:raise FetchError("History page cap reached; increase it and resume from cache")
-        windows.append({"network":network,"wallet":wallet,"kind":kind,"from":iso(begin),"to":iso(stop),"rows":count,"complete":True})
-        begin=stop
-    return records,windows
+        receipt={"network":network,"wallet":wallet,"kind":kind,"from":iso(begin),"to":iso(stop),"rows":count,"complete":True}
+        return kind,records,receipt
+
+    result={kind:([],[]) for kind in kinds}
+    for kind,records,receipt in ordered_map(window,work,client_workers(client)):
+        result[kind][0].extend(records);result[kind][1].append(receipt)
+    return result
 
 
 def fetch_closing(client,network,wallet):
@@ -135,8 +211,8 @@ def fetch_dataset(client,wallet,from_date,to_date="snapshot",network="solana",ti
         closing,metadata=fetch_closing(client,network,wallet);end=stamp(closing["at"])
     else:end=stamp(to_date)
     if start>=end:raise ValueError("Empty or reversed fetch period")
-    trades,tw=fetch_history(client,network,wallet,"trades",start,end,max_pages)
-    transfers,xw=fetch_history(client,network,wallet,"transfers",start,end,max_pages)
+    history=_histories(client,network,wallet,['trades','transfers'],start,end,max_pages)
+    trades,tw=history['trades'];transfers,xw=history['transfers']
     for entry in transfers:
         a=entry["row"]["attributes"];key=asset(network,a["token_address"])
         metadata.setdefault(key,{"symbol":a.get("symbol"),"name":a.get("name"),"decimals":a.get("decimals")})

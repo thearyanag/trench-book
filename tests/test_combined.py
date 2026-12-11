@@ -191,6 +191,10 @@ class CombinedJobTests(unittest.TestCase):
             with patch('baglore.ui.ROOT',Path(tmp)):
                 from baglore.ui import get_wrap,wrap_ids
                 self.assertIn(receipt['wrapId'],wrap_ids());self.assertEqual(get_wrap(receipt['wrapId'])['stats']['swaps'],93)
+            fresh=[generate_wrap(tmp,{**opts,'refresh':True})['wrapId'] for _ in range(2)]
+            self.assertEqual(len(set(fresh)),2)
+            self.assertNotIn(receipt['wrapId'],fresh)
+            self.assertTrue(all((Path(tmp)/'.cache/wraps'/(identity+'.json')).is_file() for identity in fresh))
 
 
 if __name__=='__main__':unittest.main()

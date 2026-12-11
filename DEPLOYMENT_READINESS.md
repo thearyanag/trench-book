@@ -1,4 +1,16 @@
-# Baglore deployment readiness
+# Trenchbook friends-beta release readiness
+
+Release candidate: December 11, 2026. The earlier December 7 audit below is historical and is superseded by this status.
+
+The account-scoped X-login → public sources → generation → saved edition → player → media-export flow is implemented. It preserves frozen card selections and sharing preferences, serves each account's own library, and never defaults a new user to seeded examples. Local verification includes 200 Python tests, the clean-checkout Cloudflare check, Worker authentication/policy tests and a real-provider 20-submission HTTP load test. Four wrap workers share eight CoinGecko request slots and a 500-starts/minute gate; at most 20 unfinished submissions are admitted. The load test completed all 20 curated ten-card editions in 212.7 seconds, with no upstream rate-limit errors. Test accounts and outputs are isolated and excluded from the image.
+
+This release still needs production receipts for: native X login; a fresh private wrap from Pump/Fomo inputs; PNG and adaptive-music MP4 export; saved selections/privacy; and byte-identical data/media recovery after an idle container restart. Production credentials already use native Worker secrets and private R2 enrollment; deployment must preserve them instead of rerunning initial bootstrap. A Git push alone does not prove that the correct container image is running.
+
+Release artifacts and receipts belong under `outputs/trenchbook-release-2026-12-11/` locally, outside Git and the image. Public view-only wrap links remain separate from the friends beta's downloadable images/videos.
+
+---
+
+## Historical December 7 audit
 
 Audited December 7, 2026. Updated with the protected Cloudflare deployment and live verification receipts below.
 

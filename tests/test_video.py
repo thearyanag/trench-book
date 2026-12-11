@@ -31,7 +31,7 @@ class Request(Handler):
         self.path=path;encoded=json.dumps(body).encode() if body is not None else b''
         self.headers={'Host':'127.0.0.1:8766','Origin':'http://127.0.0.1:8766',
                       'Content-Type':'application/json','Content-Length':str(len(encoded)),**(headers or {})}
-        self.server=SimpleNamespace(server_port=8766)
+        self.server=SimpleNamespace(server_port=8766,local_preview=True)
         self.rfile=io.BytesIO(encoded);self.wfile=io.BytesIO();self.response_headers={}
     def send_response(self,code):self.code=code
     def send_header(self,key,value):self.response_headers[key]=value

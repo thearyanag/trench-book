@@ -1,0 +1,25 @@
+{
+  "file": "/Users/aryan/Documents/ChatGPT/onchain-wrapper/web/assets/art/journey/book-frame.png",
+  "canvas": [
+    984,
+    1599
+  ],
+  "aperture": [
+    134,
+    116,
+    763,
+    1351
+  ],
+  "insetsPercent": {
+    "left": 13.617886178861788,
+    "top": 7.254534083802376,
+    "right": 8.841463414634147,
+    "bottom": 8.25515947467167
+  },
+  "apertureRatio": 0.5647668393782384,
+  "interiorTransparentPercent": 100.0,
+  "alphaRange": [
+    0,
+    255
+  ]
+}

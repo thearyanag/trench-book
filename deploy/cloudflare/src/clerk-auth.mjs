@@ -33,7 +33,16 @@ export async function clerkPrincipal(request,env) {
 }
 
 export function requiresAdmin(path,method) {
-  return path.startsWith('/__ops/')||(path==='/api/ingestion/jobs'&&method==='POST');
+  return path.startsWith('/__ops/')||path.startsWith('/api/ingestion/');
+}
+
+export function backendRequest(request, principal, generationEnabled) {
+  const headers=new Headers(request.headers);
+  headers.delete('X-Trenchbook-User');headers.delete('X-Trenchbook-Generation');
+  headers.delete('X-Trenchbook-Gateway');
+  if(principal?.userId)headers.set('X-Trenchbook-User',principal.userId);
+  headers.set('X-Trenchbook-Generation',principal&&generationEnabled?'1':'0');
+  return new Request(request,{headers});
 }
 
 export function isPrivateRoute(path) {
@@ -42,7 +51,7 @@ export function isPrivateRoute(path) {
 
 export function authCsp(env) {
   const origin=clerkOrigin(env.CLERK_PUBLISHABLE_KEY);
-  return "default-src 'self'; script-src 'self' "+origin+" https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.clerk.com; font-src 'self' data:; connect-src 'self' "+origin+" https://*.protect.clerk.com:*; frame-src "+origin+" https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'";
+  return "default-src 'self'; script-src 'self' "+origin+" https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.clerk.com; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' "+origin+" https://*.protect.clerk.com:*; frame-src "+origin+" https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'";
 }
 
 export function localBackend(request,env) {
@@ -57,6 +66,8 @@ export function localBackend(request,env) {
   const headers=new Headers(request.headers);
   headers.delete('Authorization');headers.delete('Cookie');
   headers.set('Host',target.host);
+  // Routing marker only: user identity is still supplied from the verified session.
+  headers.set('X-Trenchbook-Gateway','1');
   headers.delete('X-Baglore-Host');
   if(request.headers.has('Origin'))headers.set('Origin',target.origin);
   return new Request(new Request(target,request),{headers,redirect:'manual'});

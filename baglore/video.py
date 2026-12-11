@@ -92,15 +92,18 @@ class VideoExports:
             digest.update((self.root/file).read_bytes())
         return digest.hexdigest()
 
-    def submit(self, options):
+    def submit(self, options, owner=None, model_override=None):
+        if owner is not None:
+            from .library import user_id
+            owner=user_id(owner)
         if not isinstance(options,dict) or not isinstance(options.get('wrap'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',options['wrap']):
             raise ValueError('Choose a valid wrap.')
         try:
-            model=self.get_model(options['wrap'])
+            model=model_override if model_override is not None else self.get_model(options['wrap'])
         except (KeyError,OSError):
             raise ValueError('The wrap is unavailable.') from None
         model=validate_options(options,model)
-        signature=hashlib.sha256(json.dumps({'options':options,'source':snapshot_id(model),'renderer':self._revision()},sort_keys=True).encode()).hexdigest()
+        signature=hashlib.sha256(json.dumps({'options':options,'owner':owner,'source':snapshot_id(model),'renderer':self._revision()},sort_keys=True).encode()).hexdigest()
         with self.lock:
             for job in self.jobs.values():
                 if job['signature']==signature and job['status'] not in ('failed','interrupted'):
@@ -114,10 +117,21 @@ class VideoExports:
                     continue
             if sum(j['status'] not in ('complete','failed','interrupted') for j in self.jobs.values())>=2:
                 raise RuntimeError('Two videos are already being prepared. Try again shortly.')
+            if owner:
+                from .library import FlowError
+                own=[j for j in self.jobs.values() if j.get('owner')==owner]
+                if any(j['status'] not in ('complete','failed','interrupted') for j in own):
+                    raise FlowError('export-active','Your other video is still being prepared.',409)
+                if sum(j['createdAt'].startswith(now()[:10]) for j in own)>=5:
+                    raise FlowError('export-limit','You have prepared five videos today. Please try again tomorrow.',429)
             identity=str(uuid.uuid4());folder=self.folder/identity;folder.mkdir(parents=True,exist_ok=True,mode=0o700)
+            public_name = str(model.get('profile', {}).get('handle', 'trader')).lstrip('@') if options['handle'] else 'trader'
+            public_name = re.sub(r'[^A-Za-z0-9_-]', '-', public_name)[:60] or 'trader'
             job={'id':identity,'signature':signature,'status':'queued','phase':'preparing','progress':0,
                  'createdAt':now(),'cards':len(model['cards']),
-                 'filename':f"trenchbook-{model['id'] if options['handle'] else 'wallet'}-wrap.mp4"}
+                 'filename':f"trenchbook-{public_name}-wrap.mp4"}
+            if owner:
+                job.update(owner=owner,wrapId=model['id'],options=deepcopy(options))
             from .social import atomic_json
             atomic_json(folder/'status.json',job)
             self.jobs[identity]=job
@@ -125,13 +139,13 @@ class VideoExports:
         return self.get(identity)
 
     def _public(self, job):
-        data={k:v for k,v in job.items() if k not in ('signature',)}
+        data={k:v for k,v in job.items() if k not in ('signature','owner')}
         if job['status']=='complete':
-            base='/api/exports/'+job['id']
+            base=('/api/me/exports/' if job.get('owner') else '/api/exports/')+job['id']
             data.update(videoUrl=base+'/video',downloadUrl=base+'/download',posterUrl=base+'/poster')
         return data
 
-    def get(self, identity):
+    def get(self, identity, owner=None, strict=False):
         try:
             valid=isinstance(identity,str) and str(uuid.UUID(identity))==identity
         except ValueError:
@@ -147,10 +161,20 @@ class VideoExports:
                     self.jobs[identity]=job
                 except (OSError,ValueError):
                     raise KeyError(identity) from None
-            return self._public(self.jobs[identity])
+            job=self.jobs[identity]
+            if owner is not None and (job.get('owner') not in (None,owner) or strict and job.get('owner')!=owner):
+                raise KeyError(identity)
+            return self._public(job)
 
-    def file(self, identity, kind):
-        job=self.get(identity)
+    def list_for(self, owner):
+        from .library import user_id
+        owner=user_id(owner)
+        with self.lock:
+            return [self._public(j) for j in sorted(self.jobs.values(),key=lambda j:j['createdAt'],reverse=True)
+                    if j.get('owner')==owner][:30]
+
+    def file(self, identity, kind, owner=None, strict=False):
+        job=self.get(identity,owner,strict)
         if job['status']!='complete' or kind not in ('video','download','poster'):
             raise KeyError(identity)
         path=self.folder/identity/('poster.jpg' if kind=='poster' else 'film.mp4')

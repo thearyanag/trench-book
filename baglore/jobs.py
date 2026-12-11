@@ -1,21 +1,33 @@
-"""Single-worker local ingestion jobs. Only successful, validated snapshots publish."""
+"""Bounded local ingestion jobs. Only successful, validated snapshots publish."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import json
+import hashlib
+import logging
 import threading
 import uuid
+import time
 
-from .social import SocialClient, collect_fomo, collect_pump, atomic_json, credentials, HANDLE, UUID, now
+from .social import SOCIAL_GATES, SocialClient, collect_fomo, collect_pump, atomic_json, credentials, HANDLE, UUID, now
 from .ingest import FetchError
 from .access import AccessRequired, RetryLater
+from .library import FlowError, UserLibrary, user_id
+
+WRAP_WORKERS=4
+WRAP_CAPACITY=20
 
 
 class IngestionJobs:
-    def __init__(self, root):
+    def __init__(self, root, wrap_loader=None, *, env_file=None):
         self.root = Path(root)
         self.jobs = {}
         self.lock = threading.Lock()
-        self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="baglore-collector")
+        self.max_workers=WRAP_WORKERS
+        self.capacity=WRAP_CAPACITY
+        self.env_file=env_file
+        self.worker = ThreadPoolExecutor(max_workers=self.max_workers, thread_name_prefix="baglore-collector")
+        self.wrap_loader = wrap_loader
+        self.library = UserLibrary(root)
         self.folder = self.root / '.cache/ingestion-jobs'
         for path in self.folder.glob('*.json'):
             try:
@@ -29,6 +41,65 @@ class IngestionJobs:
                 self.jobs[job['id']] = job
             except (ValueError, KeyError, OSError):
                 continue
+
+    def submit_for(self, owner, inputs, request_key):
+        """Bounded, account-scoped creation; operator submission stays separate."""
+        from .pipeline import generation_options
+        owner = user_id(owner)
+        if not isinstance(inputs, dict) or set(inputs) - {'wallet', 'pump', 'fomo', 'timezone'}:
+            raise ValueError('Provide public profiles or a Solana wallet.')
+        try:
+            if str(uuid.UUID(request_key)) != request_key:
+                raise ValueError()
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError('Provide a valid request identifier.') from None
+        if not self.wrap_loader:
+            raise FlowError('creation-unavailable', 'Creation is temporarily unavailable.', 503)
+        normalized = generation_options({'platform': 'combined', **inputs,
+                                         'refresh': owner != 'local-preview', 'editorial': True})
+        signature = hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
+        with self.lock:
+            own = [j for j in self.jobs.values() if j.get('owner') == owner]
+            prior = next((j for j in own if j.get('requestKey') == request_key), None)
+            if prior:
+                if prior.get('inputSignature') != signature:
+                    raise FlowError('request-conflict', 'This request has different profile inputs.', 409)
+                return self._personal(prior)
+            active = [j for j in own if j['status'] in ('queued', 'running', 'waiting-for-browser')]
+            if active:
+                if active[0].get('inputSignature') == signature:
+                    return self._personal(active[0])
+                raise FlowError('already-creating', 'Your other story is still being prepared.', 409)
+            if sum(j.get('createdAt', '').startswith(now()[:10]) for j in own) >= 3:
+                raise FlowError('daily-limit', 'You have created three stories today. Please try again tomorrow.', 429)
+            if sum(j['status'] in ('queued', 'running', 'waiting-for-browser') for j in self.jobs.values()) >= self.capacity:
+                raise FlowError('queue-full', 'A few stories are ahead of you. Please try again shortly.', 429)
+            identity = str(uuid.uuid4())
+            self._add({'id': identity, 'platform': 'combined', 'owner': owner, 'requestKey': request_key,
+                       'inputSignature': signature, 'inputs': dict(inputs), 'status': 'queued', 'phase': 'queued',
+                       'progress': 0, 'createdAt': now()})
+        self.worker.submit(self._run_combined, identity, normalized)
+        return self.get_for(owner, identity)
+
+    def _personal(self, job):
+        result = {k: v for k, v in job.items() if k not in ('owner', 'access', 'inputSignature', 'requestKey')}
+        if job['status'] == 'queued':
+            result['ahead'] = sum(j['id'] != job['id'] and j['status'] in ('queued', 'running', 'waiting-for-browser')
+                                  and j['createdAt'] <= job['createdAt'] for j in self.jobs.values())
+        return result
+
+    def get_for(self, owner, identity):
+        with self.lock:
+            job = self.jobs.get(identity)
+            if not job or job.get('owner') != user_id(owner):
+                raise KeyError(identity)
+            return self._personal(job)
+
+    def list_for(self, owner):
+        owner = user_id(owner)
+        with self.lock:
+            return [self._personal(j) for j in sorted(self.jobs.values(), key=lambda j: j['createdAt'], reverse=True)
+                    if j.get('owner') == owner][:30]
 
     def _add(self, job):
         atomic_json(self.folder / (job['id'] + '.json'), job)
@@ -91,8 +162,16 @@ class IngestionJobs:
         from .pipeline import generate_wrap
         from .combined import InsufficientData
         try:
-            self._update(identity,status='running')
-            result=generate_wrap(self.root,options,progress=lambda **values:self._update(identity,**values))
+            self._update(identity,status='running',startedAt=now())
+            kwargs={'env_file':self.env_file} if self.env_file else {}
+            result=generate_wrap(self.root,options,progress=lambda **values:self._update(identity,**values),**kwargs)
+            if self.jobs[identity].get('owner'):
+                saving=time.perf_counter()
+                model = self.wrap_loader(result['wrapId'])
+                edition = self.library.save(self.jobs[identity]['owner'], model)
+                result.update(sourceWrapId=result['wrapId'], wrapId=edition['id'], wrapUrl='/ready/' + edition['id'])
+                if isinstance(result.get('timings'),dict):
+                    result['timings']['editionSaveSeconds']=round(time.perf_counter()-saving,6)
             self._update(identity,status='complete',phase='complete',progress=100,completedAt=now(),**result)
         except InsufficientData as error:
             self._update(identity,status='insufficient-data',completedAt=now(),error=str(error))
@@ -100,7 +179,8 @@ class IngestionJobs:
             self._update(identity,status='authentication-required',completedAt=now(),error=str(error),access=error.public())
         except RetryLater as error:
             self._update(identity,status='rate-limited',completedAt=now(),error=str(error),retry=error.public())
-        except (FetchError,ValueError) as error:
+        except (FetchError,ValueError,FlowError) as error:
+            logging.exception('Story generation failed for %s', identity)
             self._update(identity,status='failed',completedAt=now(),error=str(error))
         except Exception:
             self._update(identity,status='failed',completedAt=now(),error='Wrap generation failed; previous published snapshots were preserved')
@@ -118,7 +198,8 @@ class IngestionJobs:
             from .fomo_session import FomoSession
             session = FomoSession(self.root / ".env.local") if platform == "fomo" and bridge is None else None
             client = SocialClient(platform, self.root / ".cache" / platform, options["maxRequests"],
-                                  options.get("refresh", False), credentials(platform, self.root / ".env.local"), bridge, session=session)
+                                  options.get("refresh", False), credentials(platform, self.root / ".env.local"), bridge, session=session,
+                                  rate_gate=SOCIAL_GATES[platform] if bridge is None else None)
             source = (collect_fomo(client, identity, max_pages=options.get("maxPages", 200), extra_trade_ids=options.get("tradeIds", [])) if platform == "fomo"
                       else collect_pump(client, identity, max_pages=options.get("maxPages", 100)))
             artwork = None

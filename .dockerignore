@@ -14,3 +14,5 @@ web/prototypes/**
 **/__pycache__/
 **/*.pyc
 **/node_modules/
+web/assets/art/journey/*.prompt.txt
+web/assets/art/journey/book-frame.geometry.json

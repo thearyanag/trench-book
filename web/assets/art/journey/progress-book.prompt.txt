@@ -1,0 +1,6 @@
+Create one reusable cutout illustration, with a genuinely transparent background, for the right side of a premium annual-story app.
+The attached screen is a visual style reference only. Recreate the old black leather book and loose ivory engraving sheets shown at the right, without any UI.
+The cover picture is a close-cropped classical STONE HEAD portrait of an adult philosopher with wavy hair looking upward, wearing a fully covering draped robe at the shoulders. Show only the face, hair and fully clothed shoulders; absolutely no bare torso or nudity. Fine antique copperplate engraving/crosshatching, ivory on the left of the portrait and emerald green on the right.
+One nearly upright black leather-bound book with worn ivory edges and a little spine depth; three or four old ivory print sheets peek behind it, showing an architectural column and ornamental engraving. Rich matte archival materials, coherent fine line detail, restrained realistic depth, obsidian #09090B, warm ivory #F2EFE9, emerald #00E878.
+Portrait composition, roughly 900×1150 logical ratio, whole book-and-papers object visible with transparent margins. Everything outside the book and paper silhouettes must be alpha-transparent, no background plate.
+NO text, words, letters, logo, title, numbers, date, chart, data, UI or watermark on any object. Single image asset only.

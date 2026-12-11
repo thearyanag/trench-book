@@ -1,14 +1,14 @@
 # Trenchbook on Cloudflare
 
-This is a bounded preview deployment of the existing Python collector, card reader
-and Node/Chromium/FFmpeg renderer. Use `cf`; no Wrangler configuration is needed.
+This friends-beta release uses the existing Python collectors, account-scoped
+creation flow and Node/Chromium/FFmpeg renderer. Use `cf`; no Wrangler configuration is needed.
 
 Site: https://trenchbook.fun. The earlier operator preview verified
 fresh Pump/Fomo/CoinGecko ingestion, two Perplexity calls, a ten-card animated
 69.4-second export with music, and byte-identical video recovery after destroying
-and restarting the VM. Production now uses Clerk X login. The public creation
-and sharing flow remains unreleased; authenticated readers can view saved wraps
-and export cards or videos.
+and restarting the VM. Production uses Clerk X login. This release enables
+authenticated profile/wallet submission, private saved editions and media export.
+Verify these paths and persistence on the deployed version before inviting users.
 
 ## Runtime and state
 
@@ -105,9 +105,11 @@ animated export with adaptive audio. Verify video byte ranges and downloads.
 `POST /__ops/restart` (same-origin, Clerk admin, no active jobs) stops
 the VM; the next request must restore wraps and job results from R2.
 
-Public creation, immutable redacted share snapshots and per-visitor quotas are
-separate release work. Read `DEPLOYMENT_READINESS.md` at the
-repository root for those boundaries. A successful build is not a live receipt.
+The release adds account-scoped creation, frozen private editions and
+per-account quotas through `USER_GENERATION_ENABLED=1`.
+Public redacted share snapshots remain separate release work. Read
+`DEPLOYMENT_READINESS.md` at the repository root for the earlier deployment
+boundaries. A successful build is not a live receipt.
 
 ## Clerk X login in development
 
@@ -139,11 +141,23 @@ server. `.dev.vars` is Git-ignored and contains the server-side Clerk secret;
 the browser receives only the publishable key. The CLI's root `doctor` may warn
 about `.env.local` because it does not discover this Worker's `.dev.vars` file.
 
-Signed-in users can read the preview wraps and export videos. Live ingestion and
-`/__ops/*` remain admin-only. Nobody becomes admin automatically: provision an
-explicit comma-separated `CLERK_ADMIN_USER_IDS` allowlist in the Worker config
-after confirming the owner's Clerk user ID. The local loopback proxy strips
-authentication credentials before forwarding to Python.
+Signed-in users land on the source form, submit public Fomo/Pump profiles or a
+Solana wallet, and follow their own generation job into a private saved edition.
+**My Trenchbook** shows only that Clerk account's saved editions and exports.
+Legacy operator ingestion and `/__ops/*` remain admin-only; consumer generation
+does not grant admin access. The local loopback proxy strips authentication
+credentials and overwrites requester headers before forwarding to Python.
+
+Port 8766 redirects browser entry to `http://localhost:8787` by default. For an
+explicit developer-only review of the shared seeded library, start Python with
+`--standalone-preview` instead. Never expose that mode as the public app.
+
+On December 11, the rejected local X authorization was traced to custom OAuth
+credentials on the development connection. Clearing only its `client_id` and
+`client_secret` overrides restored Clerk's built-in shared development credentials
+and callback. The normal X consent screen now opens. The user must still accept
+that consent before the complete callback and signed-in creation flow can be
+verified. Production keeps its separate X client and callback unchanged.
 
 `trenchbook.fun` is now attached to the existing `baglore` Worker as a Custom
 Domain. The domain serves HTTPS through the Clerk authentication gateway. The

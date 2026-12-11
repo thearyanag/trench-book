@@ -1,3 +1,223 @@
+# Design QA — personal creation entry
+
+**December 11 four-worker capacity follow-up:** local defaults are now 500 CoinGecko starts/minute, eight shared request slots, four wrap workers and 20 unfinished submissions accepted (four running plus 16 waiting). All 200 Python tests pass. An isolated real-provider HTTP test admitted twenty simulated accounts in 93 ms, completed all twenty as curated ten-card editions, enforced private ownership and rejected the 21st submission with `queue-full`. First/median/last completion times were 47.1s / 133.2s / 212.7s. CoinGecko returned HTTP 200 for all 1,300 burst requests, with eight actual requests in flight at peak and at most 430 starts in any rolling minute. Every provider cache-hit count was zero. Fresh source snapshots remained distinct, and source record ID multisets matched the control. The new single-wrap control was 33.8s; provider latency variance prevents claiming this setting is always faster for one user. Test libraries were isolated; the normal saved library contains no synthetic accounts. Normal preview health and the Clerk gateway were verified after restoration. X login bursts, heterogeneous histories, Cloudflare/R2 latency and simultaneous video exports are outside this measurement. Evidence and timeline: `outputs/trenchbook-capacity-load-2026-12-11/`. No commit, push or deployment.
+
+**December 11 ingestion concurrency follow-up:** Pump/Fomo and independent CoinGecko work now overlap within a four-request, 300-RPM shared CoinGecko gate. Eight new tests cover pacing/cooldown, budget races, request concurrency, ordered cursor chains, stable enrichment merges, inherited decimal precision and provider overlap; all 197 Python tests pass. A fresh generation submitted through Aryan's actual signed-in source form completed in 28.796534s, versus 97.020050s for the earlier sequential job. All 65 CoinGecko requests returned 200 without retries. Source record ID multisets, activity totals and the ten selected cards match. The browser reached the new private ready page, `book-d3fe4b9670ae47468d000c7b0aa1ecc1`. Both runs used fresh provider reads; Fomo's session renewal occurred only in the earlier run. Direct stage spans, request metrics and comparison caveats are in `outputs/trenchbook-parallel-ingestion-2026-12-11/`. No commit, push or deployment was performed.
+
+**December 11 X-login follow-up:** the development connection's custom X credential overrides were cleared after a validated dry run. X now displays the real authorization screen using Clerk's shared development client and callback, instead of rejecting the app before consent. X sign-in remains enabled. The production connection was read before/after and its configuration is unchanged. No X app settings, credentials or callbacks were changed in the X Developer Console. The full callback and signed-in walkthrough await the user's normal X consent; no impersonation or test-session link was used. The log-reading connector requested an additional `application_logs:read` scope; it was not granted or retried after the user objected, and diagnosis continued using the already authorized configuration access and ordinary browser flow. Evidence: `outputs/trenchbook-x-login-fix-2026-12-11/receipt.json`.
+
+Reviewed December 9, 2026. **Implementation and backend checks pass; the authenticated browser walkthrough is pending.** This status is separate from the completed visual layout review below.
+
+The consumer entry is now `http://localhost:8787/`. X sign-in leads to **Add your sources**, even when the account has older editions. The frontend no longer fetches global examples during sign-in. **My Trenchbook** is an explicit secondary destination and lists only the verified Clerk account's editions, jobs and exports. The Python entry on port 8766 redirects to the gateway; its personal APIs no longer silently fall back to `local-preview`. Only `--standalone-preview` enables that developer identity and its seeded library.
+
+The existing account-scoped job pipeline refreshes submitted Pump/Fomo/wallet inputs, runs editorial selection and freezes the new result for that requester. A failed run cannot open an unrelated saved wrap. Consumer generation is enabled in the local Worker configuration without adding any admin role. That configuration has not been deployed.
+
+Fresh provider verification used Aryan's supplied public Pump and Fomo profiles: 6 Pump requests, 18 Fomo requests and 65 CoinGecko requests, with zero cache hits. The initial deck review rejected all three proposals. Its payload omitted cover statistics, ranked position rows and some wallet facts behind rendered text. The corrected review supplies those facts and offers a compact edit without optional cultural captions. It keeps the existing support threshold. A paid deck-only retry, reusing candidate decisions and all source data, approved the full ten-card social-first deck. This is an operator backend verification, **not** a successful signed-in browser submission.
+
+Deck review caches now identify their evidence contract, so a previous review cannot approve a changed proposal through cache reconstruction. Completed private editions remain frozen snapshots.
+
+Verification: the Python suite, journey/music JavaScript checks, Cloudflare signature/ownership/header tests and Worker type checks pass. Regressions cover empty libraries despite seeded developer data, gateway-marker spoofing, source-first entry and preserved private result routes. Browser entry displays the native Clerk X sign-in. X rejects the development authorization request before callback despite an active X session; production uses a separate OAuth client and was not changed. A request for an explicitly approved short-lived development test session is pending; no test-session result is being presented as proof of OAuth.
+
+Evidence: `outputs/trenchbook-personal-entry-2026-12-09/receipt.json`, `fresh-curated-wrap.json` and `selected-card-text.json`. No commit, push, deployment, production credential change or admin grant was performed.
+
+---
+
+# Design QA — complete desktop viewport contract
+
+final result: passed
+
+Reviewed December 9, 2026. This follow-up supersedes the earlier form-only fix: the user's library screenshot proved that allowing the other screens to scroll inside the frame did not meet the intended desktop behavior.
+
+## What changed
+
+`web/desktop.css` now owns a single height contract for every desktop view. The header/footer take their allotted rows and the remaining content area is a size container. Each composition sizes its typography, imagery, gaps and controls from that actual area. It does not rely on another viewport minimum or a scrolling main pane.
+
+- Library: bounded featured edition, full book preview, play/share actions, latest video and archive entry all fit together. Complete edition/video/job history is available through **All editions & downloads**, instead of extending the main page below the footer. No records were deleted or discarded.
+- Welcome, source form, ready, queue, progress and all recovery variants: common bounded two-column composition, with height-aware copy and illustrations.
+- Finale: a desktop two-column recap and actions, retaining the vertical phone composition.
+- Share: the preview and all format/privacy/export controls fit beside each other. Music/motion settings use an explicit dialog so opening them cannot push the create button out of view.
+- Completed exports: full media preview beside download, copy-caption and navigation controls.
+- Player: navigation, card, playback and sharing controls occupy definite grid rows. Sound is in the navigation bar rather than absolutely positioned against a differently sized card.
+- Sign-in: existing Clerk appearance and OAuth integration are retained; the entrance frame and typography respond to available height.
+- Secondary collection/receipt/selection dialogs keep their heading and actions visible while their genuinely long content can scroll. Focus returns to the new archive/settings controls after closing.
+
+The source-form-only overrides were removed from the bottom of `journey.css` and incorporated into the shared desktop stylesheet. No backend ingestion, provider credential, wallet calculation, auth authorization or export-rendering behavior changed in this follow-up.
+
+## Source and comparison evidence
+
+Latest regression target: `/var/folders/8r/w56fq6zs4w3_ng6gb68p8zp80000gn/T/codex-clipboard-5fd18736-811b-4fc7-b0c3-914ecf50c629.png` (laptop browser chrome included). The eleven approved mockups under `/Users/aryan/Documents/ChatGPT/onchain-wrapper/outputs/trenchbook-flow-mockups-2026-12-08/` remain the visual language; the latest user instruction requires the laptop compositions to fit one viewport.
+
+Evidence directory: `/Users/aryan/Documents/ChatGPT/onchain-wrapper/outputs/trenchbook-all-screen-fit-2026-12-09/`.
+
+- `library-comparison.jpg`: before and after together at the same 1510 × 834 CSS viewport. The before capture is cropped to that viewport; both halves are uniformly scaled to 755 × 417. The obscured video row in the initial layout is fully visible in the result.
+- `desktop-overview.jpg`: library, ready, player, finale, share and completed-export captures in one comparison input, all from actual browser rendering at 1510 × 834.
+- `library-actions-focused.jpg`: native-pixel focused comparison region covering the download/archive controls. Full source captures retain every pixel and the output directory contains every tested screen at every tested size.
+- `mobile-player.jpg`, `mobile-receipt.jpg`, `mobile-moments.jpg`, `mobile-archive.jpg`: phone regression evidence at 390 × 844. These are full-page captures of naturally scrolling mobile documents; they are not presented as fixed-height desktop captures.
+
+These artifacts were opened and visually inspected. The responsive desktop adaptations are intentional: the mobile-only finale/export mockups are expressed as two-column laptop compositions rather than squeezed into a tall scrolling page.
+
+## Layout matrix
+
+**174 / 174 checks passed:** 29 screens/states at each of these six CSS viewports, all at browser capture density 1x:
+
+- 1024 × 768
+- 1280 × 640
+- 1280 × 720
+- 1366 × 768
+- 1510 × 834 (the reported laptop size)
+- 1728 × 1000
+
+States: library; ready; finale; video/X/moment sharing; completed video export; source form; player; welcome; sign-in; queued; active progress; profile recovery; insufficient data; rate limit; interrupted and failed creation; queued/rendering/failed/interrupted exports; library with pending work; missing edition; completed X and portrait image exports; partial-history ready; connection failure; and disabled creation with its beta notice.
+
+`all-layout-checks.json` records every result, viewport, document dimensions, panel client/scroll dimensions and clipped-element check. `layout-probe.js` preserves the read-only DOM inspection function. It checks the document and main content regions, plus visible controls, headings, labels and paragraphs against their viewport and clipping ancestors. It does not pass a page merely because body overflow is hidden. The only geometry tolerances beyond 2px are the existing 7px button-border flourish and 9px archival crop marks, which stay inside the outer viewport and are not scroll surfaces.
+
+The primary library at 1510 × 834 has a 1510 × 834 document and a 1408 × 673 content region with identical client/scroll dimensions. Its feature, edition and bottom actions also have no vertical overflow. The other primary pages meet the same contract.
+
+Transient queue/progress/failure and empty-account/sign-in/partial-history conditions use explicit isolated local fixtures on ports 18966–18968, with temporary state. The sign-in fixture verifies layout, not a new live OAuth round-trip. Real stored editions, actual PNG generation, the completed MP4 and private archive/settings APIs were used on port 8766. Fixtures were never added to the main review account and the helper servers were stopped after verification. The disabled-creation notice was also moved into the existing reserved feedback row so it cannot add an extra overflowing form row.
+
+## Functional and visual review
+
+- Archive opened all four current records (two editions and two completed videos); selecting Frank's older edition loaded its actual eight-card ready screen.
+- Music was switched off and back on through the new dialog; the summary changed accordingly and saved choices were confirmed. The original music/motion/amount/handle settings and nine-card selection are preserved for review.
+- Mobile player sound/navigation remained within the phone viewport. Receipts, moment selection and archive opened/closed correctly; the moment-selection apply action remained available while the long list scrolled inside the dialog.
+- Final real-page console check reported no errors/warnings. Expected negative fixtures were separate from the main account. Temporary viewport overrides were reset.
+- 182 Python tests and two existing recap/privacy JavaScript tests passed after the changes. JavaScript syntax and `git diff --check` passed. This layout fix did not require another provider collection or paid editorial run.
+
+Fidelity surfaces: existing Barlow Condensed/DM Sans/IBM Plex Mono/Instrument Serif families, archival rules, obsidian/bone/emerald/vermilion tokens, real raster engravings, actual token/profile imagery and trader-facing copy are retained. Spacing now responds consistently to height. Images keep their intended aspect ratios; the card player/export remain canonical 9:16. No new dashboard chrome, decorative rings or fabricated statistics were introduced.
+
+## Finding history and completion
+
+**Resolved P1:** only the source form had a true fit-to-height composition; the library still clipped its next row and other views could scroll inside the shared frame. The new screen-specific grids, bounded previews and explicit secondary views resolve that across the entire primary flow. The all-screen matrix and opened full/focused captures are the post-fix evidence.
+
+No actionable P0/P1/P2 viewport-fit findings remain in the tested desktop range. Phone/tablet layouts keep natural scrolling, and extremely short windows below 600px retain an accessible reading fallback. No commit, push, deployment or production configuration change was performed. The real local preview remains running on port 8766.
+
+---
+
+# Design QA — laptop viewport fit
+
+final result: passed
+
+Reviewed December 9, 2026. Follow-up to the user's laptop screenshot of `/create`.
+
+## Finding and fix
+
+**Resolved P2:** the desktop source stage used a viewport minimum plus fixed vertical padding, form margins and header/footer height. At the screenshot-equivalent 1510 × 834 CSS viewport, the document measured 1108px and the submit button extended from y=819 to y=901. The earlier visual pass missed this source-form overflow at laptop height.
+
+The desktop frame now has a definite viewport height and header/content/footer grid. The source form fills the remaining content space; its heading, gaps, rows and action height respond to available height. The source-screen footer is omitted, consistent with the source-form mockup. All fields, validation, submit/back actions and public-data note remain visible. This fixes the sizing rather than simply hiding an offscreen button.
+
+Source evidence: `/var/folders/8r/w56fq6zs4w3_ng6gb68p8zp80000gn/T/codex-clipboard-f8744e2c-167b-4929-a6c8-d846aa82d396.png` (browser chrome included). Approved visual language: `/Users/aryan/Documents/ChatGPT/onchain-wrapper/outputs/trenchbook-flow-mockups-2026-12-08/02-add-sources.png`.
+
+Browser evidence directory: `/Users/aryan/Documents/ChatGPT/onchain-wrapper/outputs/trenchbook-laptop-fit-2026-12-09/`.
+
+`comparison.jpg` puts the real before/after viewport captures together. The before full-page image is cropped to the same 1510 × 834 viewport; both comparison halves are uniformly scaled to 755 × 417. Raw screenshots and `measurements.json` preserve the actual dimensions. `after-1510x834.jpg` also shows the complete form and actual resolved profile feedback.
+
+## Verification
+
+- At 1510 × 834: document 1510 × 834, content area 730/730px client/scroll height, form 479/479px, submit bottom y=749. No page or form scrolling.
+- Also verified without page or form overflow at 1280 × 720, 1366 × 768, 1440 × 768, 1512 × 832 and 1728 × 1000. Submit and reassurance remained inside the viewport.
+- At 1024 × 768: all fields/actions fit; the document remains exactly 768px tall.
+- At 1280 × 640: the compact treatment keeps form client/scroll height at 359/359px; reassurance ends at y=601.
+- An unusually short 1280 × 600 window allows 23px of internal content scrolling, keeping controls accessible. The document itself remains 600px tall.
+- Blank-submit validation was exercised at 1280 × 720; feedback and submit stayed visible without page scrolling. Public profile resolution was checked again at the target laptop size.
+- At 390 × 844, the form retains natural vertical mobile scrolling. Inputs remain touch-sized; nothing is cropped to force a phone into the desktop composition.
+- Ready view at 1280 × 720 has no page/content overflow and its play action remains visible. Long saved archives scroll within the framed content area, and opening Frank's older edition from that area was tested successfully.
+- No browser console errors/warnings in the final check. Viewport override reset. `git diff --check` passed.
+
+## Fidelity review
+
+The condensed heading, mono field labels, serif subtitle, emerald action and generated writing-hand asset are preserved. Desktop typography now scales with height instead of consuming the same space on short and tall windows. Inputs and focus rings remain readable; the illustration stays behind the form rather than dictating document height. The paired viewport comparison was opened and reviewed, including the lower controls and reassurance.
+
+No actionable P0/P1/P2 findings remain for this reported laptop issue. No backend behavior, credentials, deployment, commit or push changed during this fix.
+
+---
+
+# Design QA — full consumer flow
+
+final result: passed
+
+Reviewed December 9, 2026. This result covers the local consumer flow and visual implementation. It does not assert production release readiness or that every new dataset will pass the editorial quality gate.
+
+## Visual truth and evidence
+
+Approved source directory: `/Users/aryan/Documents/ChatGPT/onchain-wrapper/outputs/trenchbook-flow-mockups-2026-12-08/`, using the exact eleven final images in `manifest.json`.
+
+Implementation: `http://127.0.0.1:8766/`. Evidence directory: `/Users/aryan/Documents/ChatGPT/onchain-wrapper/outputs/trenchbook-flow-implementation-2026-12-09/`.
+
+Every source and implementation was opened and compared together in the paired images below. Desktop references are 1487 × 1058; the browser was set to that same CSS viewport. Mobile references are 852 × 1846, normalized to 390 × 844 for comparison with the 1x browser capture. Native full-page capture dimensions are retained in `capture-manifest.json`; paired comparisons crop those captures to the tested viewport without squeezing a longer page. Extra account history and secondary options continue below the viewport through normal scrolling.
+
+| State | Implementation capture | Paired comparison |
+| --- | --- | --- |
+| First-time home | `01-home-desktop.jpg` | `01-comparison.jpg` |
+| Add sources, verified profiles | `02-sources-desktop.jpg` | `02-comparison.jpg` |
+| Queued | `03-queue-desktop.jpg` | `03-comparison.jpg` |
+| Reading and choosing chapters | `04-progress-desktop.jpg` | `04-comparison.jpg` |
+| Curated story ready | `05-ready-desktop.jpg` | `05-comparison.jpg` |
+| Story player, chapter 3 of 9 | `06-player-mobile.jpg` | `06-comparison.jpg` |
+| Finale, chapter 9 of 9 | `07-finale-mobile.jpg` | `07-comparison.jpg` |
+| Video sharing choices | `08-share-mobile.jpg` | `08-comparison.jpg` |
+| Completed video and download | `09-export-ready-mobile.jpg` | `09-comparison.jpg` |
+| My Trenchbook | `10-library-desktop.jpg` | `10-comparison.jpg` |
+| Provider recovery | `11-recovery-desktop.jpg` | `11-comparison.jpg` |
+
+Focused comparisons: `focused-source-form.jpg` compares labels, verified profile feedback, actual portrait and input treatment; `focused-card-values.jpg` compares the cashtag, token image, multiple and historical-price attribution. The full views and focused crops were visually inspected, not inferred from filenames.
+
+The empty home and stable queue/progress/provider-recovery images use an isolated temporary instance on port 18966 with explicit visual-state fixtures. That instance uses the real frontend and Handler, with separate temporary state; its fixtures never entered the main review library. Actual generation, retry, saved editions, privacy, selection, receipts, PNG/X exports and MP4 rendering were exercised on port 8766. The isolated fixture server was stopped after capture.
+
+## Findings and comparison history
+
+No actionable P0/P1/P2 issues remain in the local journey. Earlier browser findings and fixes:
+
+1. **P1 — Desktop headlines wrapped into extra lines.** Applied the condensed display treatment and explicit two-line composition to the welcome and ready headings. The updated home and ready comparisons show the intended hierarchy and wrapping. Added a shorter-window treatment: at 1280 × 720, the ready CTA ends at y=512 and the library play CTA at y=645.
+2. **P2 — The library illustration overlapped identity and heading text.** Repositioned the byline and lowered the monochrome engraving. The final library comparison retains the separate edition, book, play/share and saved-video regions without the overlap.
+3. **P2 — Mobile player controls and share actions sat below the primary reading area.** Sized the live 9:16 renderer against viewport height, removed permanent tester panels and gave sharing a full-width action. The final player capture shows the complete card and its share/receipt controls. The shorter desktop player share button ends at y=648 in a 720px viewport.
+4. **P2 — Finale and sharing previews left too little room for the actions.** Reduced the bound preview size, tightened headline/section rhythm and moved optional music/motion controls into a disclosure. Both the create action and edit-moments entry remain reachable with normal keyboard/touch navigation; secondary options use normal vertical scrolling.
+5. **P0 — The finished video blob was blocked by CSP.** Added only same-origin/blob media sources to both local and Worker policies. The final video loaded at 1080 × 1920, played through the native player and downloaded successfully. CSP and verified-header forwarding have regression coverage.
+6. **P2 — Historical peak prices lacked the positive/negative color treatment.** Split entry and later-price labels in the existing card renderer; the later price uses its actual numeric comparison. The $X7 peak text is `#00E878`, while the starting price stays bone. The final MP4 was rendered again after this change.
+7. **P2 — Provider recovery actions wrapped on the reference desktop viewport.** Removed the inherited width cap from that action group. Try Again and Edit Profiles now share y=690 at 1487px width, with the back link below.
+
+The working captures were replaced by the final captures after each fix; early observations above refer to the initial browser passes, not separately retained baseline files. Post-fix evidence is the named paired capture for each state.
+
+## Fidelity surfaces
+
+- **Fonts and typography:** existing Barlow Condensed display, DM Sans, IBM Plex Mono and Instrument Serif are loaded locally. Main headings, italic commentary, mono source labels and button hierarchy follow the approved system. Actual long handles/profile URLs retain native input scrolling and verified identity feedback. No engineering labels were added to card faces.
+- **Spacing and layout:** archival border, header, large editorial column, engraved book region and emerald primary action are preserved. Desktop, 900 × 1000 tablet and 390 × 844 phone states were checked; 1280 × 720 received a separate height check. No fixed tester rail or global public-profile selector remains in the consumer flow. Deliberate crop-mark bleed is clipped horizontally.
+- **Colors and tokens:** obsidian `#09090B`, bone `#F2EFE9`, emerald `#00E878` and vermilion `#E52E2A` remain the source tokens. Positive/negative price and result colors are semantic. DOM/computed values were checked directly; raw browser JPEG colors are not treated as calibrated measurements of the generated reference's lighting/glow.
+- **Image quality:** generated raster assets supply the bound book frame, writing hand, queue, progress and recovery illustrations. Existing Liberty/oracle engravings, token logos and platform-matched portraits remain real assets. Numbers, cashtags, handles and recap highlights are rendered from the actual model beneath the transparent book frame. They are not baked into a sample image. Phosphor icons are vendored with their MIT license.
+- **Copy and content:** the primary screen headings/actions follow the approved mockups. Dates, handles, sources and chapter counts use actual records. The five progress stages reflect the backend's real stages. Historical call peaks stay separate from Fomo-reported results and wallet calculations. Unsupported balance history has a coverage entry rather than invented metrics.
+
+## Functional validation
+
+- Source form accepts a wallet and/or public Pump/Fomo profile. Blank submission and invalid-wallet feedback were exercised. Both supplied profiles resolved through the backend.
+- Real combined ingestion read cached Pump/Fomo/CoinGecko sources. Two proposed decks were rejected by the existing Perplexity gate and correctly reached recovery, without publishing an uncurated edition.
+- Frank's Fomo-only creation completed through the generic pipeline using cached source pages and saved an eight-chapter private edition. Aryan's existing reviewed nine-chapter model was saved as a frozen local edition for this review; it was not presented as a successful new combined regeneration.
+- Leaving progress and returning to My Trenchbook retained the job. Restart, quota, idempotency, same-origin mutations, feature gating and account isolation were checked with focused tests.
+- Story playback, pause/next/previous, finish/replay, receipts and the story-options menu were tested in the browser.
+- Amount/handle choices survived reload. Removing the Fomo thesis removed its result from the recap and changed the count to eight; restoring it returned to nine. The reviewed nine-card selection and visible amounts/handle are restored for handoff.
+- Actual PNG downloads measured 1080 × 1920 and X summary downloads 1600 × 900. Copy caption succeeded.
+- Final MP4 job `24ab0454-30ff-4929-9787-266e02bf48cd` completed: 63.6 seconds, H.264 1080 × 1920 plus AAC, 10,118,603 bytes. It used the same selected chapters, animation plan and adaptive soundtrack. Native playback reported no media error, and `trenchbook-_0xaryan-wrap.mp4` downloaded successfully.
+- Browser console: no errors/warnings in the final real preview check.
+- Automated validation: 182 Python tests, two recap/privacy JavaScript tests and sixteen Cloudflare/auth tests passed. Cloudflare type checking and JavaScript syntax checks passed. `git diff --check` passed.
+
+## Expected differences and limits
+
+- Book previews preserve real card content and a reusable raster frame. Their perspective, paper texture and proportions vary slightly from the generated single-use mockups; the player and downloadable story remain canonical 9:16.
+- The standalone local account uses an engraving in the account position. Authenticated Clerk accounts retain the native account control and their actual public X identity. Live X OAuth was not repeated in this visual pass; signature, issuer, origin, expiry, privilege and header-spoof boundaries were tested.
+- This is a local review, with private account-scoped editions and downloadable media. It does not add public redacted share links or publish posts. Production consumer generation remains disabled until a reviewed release enables it. No live Cloudflare/Clerk settings were changed.
+- Fresh authenticated creation is configured to refresh providers; current end-to-end generation evidence used cached source pages in the standalone local preview. New combined editorial approval remains dataset-dependent, and the two rejected runs are preserved under `qa-failed-jobs/` in the evidence directory.
+
+## Implementation checklist
+
+- [x] All eleven approved states represented and paired with browser captures.
+- [x] Real backend jobs/library/preferences/exports connected.
+- [x] Existing card, receipt, motion, adaptive music and export engines reused.
+- [x] No account granted operator/admin access.
+- [x] Main preview remains running; temporary viewport overrides reset.
+- [x] No commit, push, deployment or production configuration change.
+
+**Follow-up polish (P3):** regenerated engravings can be art-directed further for an exact perspective/texture match; the profile form's small mono feedback can be tuned after user review. These do not block reading, creation, recovery or sharing.
+
+<!-- PREVIOUS QA HISTORY -->
+
 # Design QA — data-led card direction
 
 final result: passed

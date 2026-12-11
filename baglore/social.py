@@ -20,12 +20,15 @@ from email.utils import parsedate_to_datetime
 from contextlib import nullcontext
 
 from .ingest import FetchError, NoRedirect
+from .concurrency import RequestGate
 from .access import credentials, require_access, provider_name, AccessRequired, RetryLater
 
 ORIGINS = {"pump": "https://frontend-api-v3.pump.fun", "fomo": "https://prod-api.fomo.family"}
 HTTP_ORIGINS = {"pump": "https://api.pump.fun/v1", "fomo": "https://prod-api.fomo.family"}
 HANDLE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\Z")
 UUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\Z")
+# Retain the existing two-starts/second pace across concurrent app collectors.
+SOCIAL_GATES={platform:RequestGate(per_minute=120,concurrency=4) for platform in ('pump','fomo')}
 
 
 def now():
@@ -60,7 +63,7 @@ def validate_path(platform, path):
 
 
 class SocialClient:
-    def __init__(self, platform, cache, max_requests=100, refresh=False, headers=None, transport=None, session=None):
+    def __init__(self, platform, cache, max_requests=100, refresh=False, headers=None, transport=None, session=None, rate_gate=None):
         if platform not in ORIGINS or max_requests < 0:
             raise ValueError("Invalid social collector configuration")
         self.platform = platform
@@ -74,14 +77,18 @@ class SocialClient:
         self.receipts = []
         self.opener = build_opener(NoRedirect)
         self._next_request = 0.0
+        self.rate_gate=rate_gate
 
     def _reserve_request(self):
         if self.requests >= self.max_requests:
             raise FetchError("Social request budget reached; resume with the same cache")
-        delay = self._next_request - time.monotonic()
-        if delay > 0:
-            time.sleep(delay)
-        self._next_request = time.monotonic() + .5
+        if self.rate_gate:
+            if self.rate_gate.wait(lambda:self.rate_gate.cooldown()>30) is None:
+                raise RetryLater(self.provider,429,self.rate_gate.cooldown())
+        else:
+            delay = self._next_request - time.monotonic()
+            if delay > 0:time.sleep(delay)
+            self._next_request = time.monotonic() + .5
         self.requests += 1
 
     def _http(self, url):
@@ -125,6 +132,7 @@ class SocialClient:
                         except (ValueError, TypeError):
                             wait = 5
                     wait = max(1, wait) if 0 <= wait < float("inf") else 5
+                    if self.rate_gate:self.rate_gate.defer(wait)
                     if wait > 30 or attempt == 2:
                         raise RetryLater(self.provider, error.code, wait) from None
                     time.sleep(wait)

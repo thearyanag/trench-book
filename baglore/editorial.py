@@ -21,6 +21,7 @@ from .card_text import snapshot as rendered_text
 MODEL = "pplx-decider-v1.3"
 ENDPOINT = "https://api.perplexity.ai/v1/decisions"
 POLICY = "baglore-editorial-v2"
+DECK_REVIEW_POLICY = "complete-evidence-v1"
 MAX_CANDIDATES = 36
 MAX_BYTES = 150_000
 MAX_CARDS = 10
@@ -394,12 +395,15 @@ def deck_options(model, decisions):
         return align_recap(result, [by_id[c["id"]] for c in sequence])
     social_first = make(chosen)
     trade_order = sorted(chosen, key=lambda c: (0 if c.get("storyPosition") else 1 if group(c) == "gain" else 2 if c["kind"] == "fomo-audience" else 3 if group(c) == "loss" else 4))
-    droppable = [c for c in chosen if c["kind"] != "special-edition" and not strong_social(c)]
-    compact = chosen
+    # A cultural caption must not veto an otherwise supported personal story.
+    # The complete alternatives still retain it for review; the compact edit
+    # lets the reviewer choose the trader's own evidence without that caption.
+    compact = [c for c in chosen if c["kind"] != "special-edition"]
+    droppable = [c for c in compact if not strong_social(c)]
     if len(chosen) > 4 and droppable:
         records = {r["id"]:r for r in decisions}
         for weakest in sorted(droppable, key=lambda c: records[c["id"]]["distinct"]):
-            trial = [c for c in chosen if c["id"] != weakest["id"]]
+            trial = [c for c in compact if c["id"] != weakest["id"]]
             if not position_facts(weakest) or any(Decimal(p["reportedPnl"]) < 0 for c in trial for p in position_facts(c)):
                 compact = trial
                 break
@@ -411,13 +415,20 @@ def deck_review_request(options):
     for key, model in options.items():
         selected = {**model, "cards":[c for c in model["cards"] if c["id"] in model["defaultSelection"]]}
         texts = rendered_text(selected)
-        proposals[key] = [{"id":c["id"], "actualCardText":texts[c["id"]], "facts":compact(c["values"]),
+        proposals[key] = [{"id":c["id"], "kind":c["kind"], "actualCardText":texts[c["id"]], "facts":compact(c["values"]),
+                           "token":compact(c.get("token")), "positions":compact(c.get("positions", [])),
+                           "linkedPosition":compact(c.get("storyPosition")), "entrySpend":c.get("entrySpend"),
+                           "scope":c.get("scope"), "sourceLabel":c.get("sourceLabel"),
                            "sourceNote":c.get("sourceNote"), "linkedTradeIds":sorted(fact_ids(c))}
                           for c in selected["cards"]]
+    first = next(iter(options.values()))
     state = {"goal":"A personal, accurate trading wrap made for sharing. Public social identity and a thesis/outcome story matter. Recap repetition is intentional; repeating the same trade in the middle is not.",
-             "coverage":next(iter(options.values()))["coverage"], "completeDecks":proposals}
+             "period":first["period"], "stats":compact(first.get("stats", {})),
+             "profile":{"handle":first["profile"]["handle"]},
+             "availableSpecialEditionCount":sum(c["kind"] == "special-edition" for c in first["cards"]),
+             "coverage":first["coverage"], "completeDecks":proposals}
     questions = {"preferred": {"type":"choice", "instructions":"Read EVERY complete deck, in order, including actual headings, body text and recap. Pick the strongest finished story: personal hook, earned contrast, strong verified social identity, little repetition, clear recap. No preference for fewer cards if a useful social or personal moment is lost.",
-                              "criteria":{"social_first":"Identity badge then public thesis/outcome and the rest of the story.", "trade_first":"Public thesis/outcome first, then identity and contrast.", "compact":"Shorter edit that retains the protected social moments and signed outcomes."}}}
+                              "criteria":{"social_first":"Identity badge then public thesis/outcome and the rest of the story.", "trade_first":"Public thesis/outcome first, then identity and contrast.", "compact":"Personal evidence without optional cultural captions; retains protected social moments and signed outcomes."}}}
     for key in options:
         questions[key+"_quality"] = {"type":"score", "instructions":"Judge the complete "+key+" deck's coherence, distinctiveness and personal specificity, including its ending. This is an editorial rubric, not a forecast of share rate.",
                                     "criteria":["Incoherent", "Weak", "Usable", "Strong", "Exceptional"]}
@@ -497,6 +508,8 @@ class Editor:
             plan = json.loads(path.read_text())
             if plan.get("fingerprint") != path.stem or plan.get("model") != MODEL or plan.get("policy") != POLICY:
                 raise EditorialError("invalid-cache", "The editorial cache belongs to a different model or policy")
+            if plan.get("deckReviewPolicy") != DECK_REVIEW_POLICY:
+                raise EditorialError("invalid-cache", "The saved deck was reviewed under a different evidence contract")
             result, chosen = reviewed_result(deck_options(model, plan["decisions"]), plan["deckReview"])
             result["editorial"] = {k: plan[k] for k in ("model", "policy", "generatedAt", "usage", "estimatedCostUsd", "fingerprint")}
             result["editorial"].update(status="curated", cacheHit=True, requests=0, selectedDeck=chosen, review=plan["deckReview"]["answers"])
@@ -524,9 +537,12 @@ class Editor:
                 except (OSError, ValueError, KeyError):
                     pass
             phase_cache_hit=response is not None
+            candidate_began=time.perf_counter()
             if response is None:
                 response=client.evaluate(model)
                 atomic_json(phase_path,{'model':MODEL,'policy':POLICY,'fingerprint':path.stem,'response':response,'generatedAt':now()})
+            candidate_seconds=time.perf_counter()-candidate_began
+            deck_began=time.perf_counter()
             answers, decisions = response["answers"], []
             for i, card in enumerate(editorial_cards(model)):
                 copy = answers[f"c{i}_copy"]
@@ -540,15 +556,18 @@ class Editor:
                                   "modelCopyChoice": copy["choice"], "copyConfidence": copy["confidence"]})
             options = deck_options(model, decisions)
             review = client.review_decks(options)
+            deck_seconds=time.perf_counter()-deck_began
             result, chosen = reviewed_result(options, review)
             usage = {k: response["usage"][k] + review["usage"][k] for k in ("input_tokens", "output_tokens")}
             plan = {"model": MODEL, "policy": POLICY, "fingerprint": path.stem, "generatedAt": now(), "decisions": decisions,
-                    "deckReview":review, "selectedDeck":chosen, "stageUsage":{"candidates":response["usage"],"deck":review["usage"]},
+                    "deckReview":review, "deckReviewPolicy":DECK_REVIEW_POLICY,
+                    "selectedDeck":chosen, "stageUsage":{"candidates":response["usage"],"deck":review["usage"]},
                     "usage": usage, "estimatedCostUsd": str(Decimal(usage["input_tokens"]) * Decimal("0.02") / 1_000_000)}
             atomic_json(path, plan)
             result["editorial"] = {k: plan[k] for k in ("model", "policy", "generatedAt", "usage", "estimatedCostUsd", "fingerprint")}
             result["editorial"].update(status="curated", cacheHit=False, requests=client.requests, selectedDeck=chosen, review=review["answers"])
             result['editorial']['candidateCacheHit']=phase_cache_hit
+            result['editorial']['stageSeconds']={'candidates':round(candidate_seconds,6),'deck':round(deck_seconds,6)}
             self.save_completed(result)
             return result
 

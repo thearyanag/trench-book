@@ -1,13 +1,27 @@
 """Bind cached card images by token identity or platform user ID."""
 from pathlib import Path
+from functools import wraps
 import hashlib
 import json
 import urllib.request
 from urllib.parse import urlsplit
 
 from .ingest import NoRedirect
+from .concurrency import path_lock
 
 TOKEN_HOSTS = {"assets.geckoterminal.com", "coin-images.coingecko.com", "assets.coingecko.com", "metadata.mobula.io"}
+
+
+def artwork_lock(web):
+    return path_lock(Path(web)/'assets')
+
+
+def serialized_artwork(function):
+    @wraps(function)
+    def run(*args,**kwargs):
+        web=kwargs['web'] if 'web' in kwargs else args[2]
+        with artwork_lock(web):return function(*args,**kwargs)
+    return run
 
 
 def raster_type(body):
@@ -45,6 +59,7 @@ def cache_one(item, destination, allowed_hosts=TOKEN_HOSTS):
         return asset, None, type(error).__name__ + ": " + str(error)
 
 
+@serialized_artwork
 def cache_fomo_artwork(source, model, web):
     """Only source-backed artwork for tokens/people actually selected in the wrap."""
     from .fomo_wrap import token
@@ -134,6 +149,7 @@ def bind_profile_pictures(model, manifest, asset_dir):
     return model
 
 
+@serialized_artwork
 def cache_wallet_artwork(dataset, model, web, pump=None):
     """Cache source-backed wallet/call token images and the selected Pump portrait."""
     from .social import atomic_json

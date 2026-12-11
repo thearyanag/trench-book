@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,createSign} from 'node:crypto';
-import {clerkOrigin,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin} from '../src/clerk-auth.mjs';
+import {clerkOrigin,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin,backendRequest,authCsp} from '../src/clerk-auth.mjs';
 
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:3072});
 const jwtKey=publicKey.export({type:'spki',format:'pem'});
@@ -73,7 +73,45 @@ test('local auth proxy cannot be used from a deployed origin or with an external
  assert.equal(new URL(forwarded.url).origin,local.LOCAL_BACKEND_ORIGIN);
  assert.equal(forwarded.headers.get('Authorization'),null);assert.equal(forwarded.headers.get('Cookie'),null);
  assert.equal(forwarded.headers.get('Origin'),local.LOCAL_BACKEND_ORIGIN);
+ assert.equal(forwarded.headers.get('X-Trenchbook-Gateway'),'1');
+ assert.equal(forwarded.headers.get('X-Trenchbook-User'),null);
  assert.throws(()=>localBackend(new Request('https://trenchbook.example/'),local));
  assert.throws(()=>localBackend(new Request(origin+'/'),{LOCAL_BACKEND_ORIGIN:'https://evil.example'}));
  assert.throws(()=>localBackend(new Request(origin+'/api/exports',{method:'POST',headers:{Origin:'https://evil.example'}}),local));
+});
+
+
+test('requester headers are overwritten from verified sessions, with no admin grant',()=>{
+ const spoofed=new Request(origin+'/api/me/jobs',{headers:{'X-Trenchbook-User':'user_victim','X-Trenchbook-Generation':'1','X-Trenchbook-Gateway':'1'}});
+ const reader={userId:'user_reader',isAdmin:false};
+ const trusted=backendRequest(spoofed,reader,true);
+ assert.equal(trusted.headers.get('X-Trenchbook-User'),'user_reader');
+ assert.equal(trusted.headers.get('X-Trenchbook-Generation'),'1');
+ assert.equal(trusted.headers.get('X-Trenchbook-Gateway'),null);
+ assert.equal(reader.isAdmin,false);
+ assert.equal(backendRequest(spoofed,reader,false).headers.get('X-Trenchbook-Generation'),'0');
+ assert.equal(backendRequest(spoofed,null,true).headers.get('X-Trenchbook-User'),null);
+ for(const path of ['/api/me','/api/me/jobs','/api/me/exports','/api/me/wraps/book-test/preferences']){
+  assert.equal(isPrivateRoute(path),true);assert.equal(requiresAdmin(path,'POST'),false);
+ }
+ assert.equal(requiresAdmin('/api/ingestion/jobs/private','GET'),true);
+});
+
+
+test('authenticated media previews allow local blobs without opening remote media sources',()=>{
+ const policy=authCsp(env);
+ assert.ok(policy.includes("media-src 'self' blob:"));
+ assert.ok(policy.includes("object-src 'none'"));
+ assert.ok(policy.includes("frame-ancestors 'self'"));
+});
+
+
+test('verified identity forwarding preserves a creation request body through the local proxy',async()=>{
+ const input={fomo:'reader',requestKey:'test-id'};
+ const source=new Request(origin+'/api/me/jobs',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Trenchbook-User':'user_victim'},body:JSON.stringify(input)});
+ const request=localBackend(backendRequest(source,{userId:'user_reader'},true),{LOCAL_BACKEND_ORIGIN:'http://127.0.0.1:8766'});
+ assert.deepEqual(await request.json(),input);
+ assert.equal(request.headers.get('X-Trenchbook-User'),'user_reader');
+ assert.equal(request.headers.get('X-Trenchbook-Generation'),'1');
+ assert.equal(request.headers.get('X-Trenchbook-Gateway'),'1');
 });

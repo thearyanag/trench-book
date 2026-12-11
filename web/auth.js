@@ -65,12 +65,16 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
  retry.addEventListener('click',()=>location.reload());
  try{
   const response=await fetch('/api/auth/config');
-  // Standalone loopback readers and older password-protected previews have no
-  // Clerk config endpoint. Their existing access model still applies.
-  if(response.status===404){await onSignedIn();return;}
   if(!response.ok)throw Error('Sign-in is temporarily unavailable. Please retry.');
   const config=await response.json();
-  if(config.provider!=='clerk'){await onSignedIn();return;}
+  if(config.provider==='gateway'){
+   const target=new URL(config.origin);
+   if(target.origin===location.origin||!['http:','https:'].includes(target.protocol))throw Error('Open Trenchbook through its sign-in gateway.');
+   target.pathname=location.pathname;target.search=location.search;target.hash=location.hash;
+   location.replace(target.href);return;
+  }
+  if(config.provider==='none'&&config.localPreview===true){await onSignedIn({localPreview:true});return;}
+  if(config.provider!=='clerk')throw Error('X sign-in is not configured. Please retry.');
   const origin=new URL(config.frontendOrigin);
   if(origin.protocol!=='https:'||origin.pathname!=='/'||origin.search||origin.hash)throw Error('Invalid sign-in configuration');
   clerkEnabled=true;screen.hidden=false;document.body.classList.add('auth-signed-out');
@@ -97,7 +101,7 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
      mounted.observe(signIn,{childList:true,subtree:true});
      authMounted=location.pathname==='/sign-up'?'sign-up':'sign-in';
      if(authMounted==='sign-up')clerk.mountSignUp(signIn,{routing:'hash',forceRedirectUrl:'/',signInForceRedirectUrl:'/'});
-     else clerk.mountSignIn(signIn,{routing:'hash',forceRedirectUrl:'/',signUpForceRedirectUrl:'/'});
+     else clerk.mountSignIn(signIn,{routing:'hash',withSignUp:true,forceRedirectUrl:'/',signUpForceRedirectUrl:'/'});
     }
     return;
    }
@@ -108,7 +112,8 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
    if(!userMounted){clerk.mountUserButton(userButton,{afterSignOutUrl:'/'});userMounted=true;}
    controls.hidden=false;screen.hidden=true;document.body.classList.remove('auth-signed-out');
    document.getElementById('account-access').textContent=account.isAdmin?'ADMIN':'SIGNED IN';
-   await onSignedIn();
+   const external=clerk.user?.externalAccounts?.find(item=>item.provider==='oauth_x'||item.provider==='oauth_twitter');
+   await onSignedIn({...account,displayName:clerk.user?.fullName||clerk.user?.username||'',handle:external?.username||clerk.user?.username||'',avatarUrl:clerk.user?.imageUrl||''});
   }
   clerk.addListener(()=>{void changed().catch(fail);});
   await changed();

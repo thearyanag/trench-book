@@ -24,7 +24,7 @@ def allowed(key):
         return False
     if key in (".cache/credentials/fomo-session.json", ".cache/credentials/pump-request-headers.json"):
         return True
-    prefixes = (".cache/wraps/", ".cache/generated-sources/", ".cache/editorial/",
+    prefixes = (".cache/wraps/", ".cache/library/", ".cache/generated-sources/", ".cache/editorial/",
                 ".cache/ingestion-jobs/", ".cache/pump/", ".cache/fomo/",
                 ".cache/coingecko/", ".cache/pump-profiles/", "outputs/social/")
     if key.startswith(prefixes) and key.endswith(".json"):

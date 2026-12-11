@@ -1,5 +1,5 @@
 import {renderXSummary} from './x-summary.js';
-import {authFetch,startAuthentication} from './auth.js';
+import {authFetch} from './auth.js';
 import {renderCard,describeCard,surfaceFor,esc,hoursFor} from './cards.js';
 import {createSceneMotion,storyDuration} from './motion.js';
 import {recapSelection} from './recap.js';
@@ -47,8 +47,8 @@ function musicControls(){
 }
 
 function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').classList.add('visible');toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2500)}
-function savePreferences(){try{localStorage.setItem('trenchbook-sharing',JSON.stringify({amounts:state.amounts,handle:state.handle,motion:state.motion,music:state.music}))}catch{}}
-function updateLocation(){const url=new URL(location.href);url.searchParams.set('wrap',state.wrap.id);url.hash=currentCard().id;history.replaceState(null,'',url)}
+function savePreferences(){document.dispatchEvent(new CustomEvent('story-preferences',{detail:sharingOptions()}))}
+function updateLocation(){if(!document.body.classList.contains('journey-watching'))return;const url=new URL(location.href);url.hash=currentCard().id;history.replaceState(null,'',url)}
 function caption(){const card=currentCard();return`${!['cover','summary'].includes(card.kind)&&state.handle?(card.subjectHandle||state.wrap.profile.handle)+' · ON RECORD\n':''}${describeCard(card,state.wrap,state)}\n\n${state.wrap.period.label}\n#Trenchbook`}
 function renderProgress(){const cards=selectedCards();$('progress').innerHTML=cards.map((c,i)=>`<span class="progress-segment ${i<state.index?'past':i===state.index?'current':''}"><span></span></span>`).join('');$('progress').style.setProperty('--played',state.playing?'0':'1')}
 
@@ -76,7 +76,8 @@ function render(animate=false,direction=1){
  $('card-announcement').textContent=`${state.index+1} of ${cards.length}. ${card.title}.`;
  $('current-title').textContent=card.title;$('current-description').textContent=describeCard(card,state.wrap,state);$('caption').value=caption();
  $('show-amounts').checked=state.amounts;$('show-handle').checked=state.handle;$('timezone-row').hidden=card.kind!=='hours';$('timezone-select').value=state.timezone;
- $('previous').disabled=state.index===0;$('next').disabled=state.index===cards.length-1;
+ $('previous').disabled=state.index===0;$('next').disabled=false;
+ $('next').setAttribute('aria-label',state.index===cards.length-1?'Finish story':'Next card');
  playbackControls();
  music.setCard(card);musicControls();
  const moving=state.motion&&!reducedMotion.matches;$('motion-toggle').classList.toggle('is-off',!moving);$('motion-toggle').disabled=reducedMotion.matches;
@@ -88,7 +89,8 @@ function render(animate=false,direction=1){
  if(state.mode==='overview')$('overview-grid').innerHTML=cards.map((c,i)=>`<button class="overview-card" data-open-card="${i}" aria-label="Open ${esc(c.title)}"><div class="mini-frame">${renderCard(c,state.wrap,state,{index:i,total:cards.length})}</div><p><span>${String(i+1).padStart(2,'0')}</span>${esc(c.title)}</p></button>`).join('');
 }
 
-function go(index){const next=Math.min(Math.max(index,0),selectedCards().length-1);if(next===state.index)return;const direction=next>state.index?1:-1;state.index=next;state.playingSince=performance.now();render(true,direction)}
+function finish(){pause();document.dispatchEvent(new CustomEvent('story-complete'))}
+function go(index){if(index>=selectedCards().length){finish();return}const next=Math.min(Math.max(index,0),selectedCards().length-1);if(next===state.index)return;const direction=next>state.index?1:-1;state.index=next;state.playingSince=performance.now();render(true,direction)}
 function changeMode(mode){pause();state.mode=mode;if(mode==='overview')state.focus=false;render()}
 function play(){
  const replay=state.index===selectedCards().length-1;
@@ -97,7 +99,7 @@ function play(){
  if(state.music)void music.play(currentCard());
  const tick=now=>{
   if(!state.playing)return;const fraction=Math.min(1,(now-state.playingSince)/storyDuration(currentCard().kind));$('progress').style.setProperty('--played',String(fraction));
-  if(fraction===1){if(state.index>=selectedCards().length-1){pause();return}go(state.index+1)}
+  if(fraction===1){if(state.index>=selectedCards().length-1){finish();return}go(state.index+1)}
   state.animation=requestAnimationFrame(tick);
  };state.animation=requestAnimationFrame(tick);
 }
@@ -126,7 +128,7 @@ function openMoments(){
  $('moments-grid').innerHTML=state.wrap.cards.map(c=>`<label class="moment-option"><input type="checkbox" value="${esc(c.id)}" ${draftSelection.has(c.id)?'checked':''} ${['cover','summary'].includes(c.kind)?'disabled':''}><span><strong>${esc(c.title)}</strong><small><span class="theme-dot" style="background:${surfaceFor(c).bg}"></span>${['cover','summary'].includes(c.kind)?'Always included':c.specialEdition?'SPECIAL EDITION':'Available moment'}</small></span></label>`).join('');
  updateSelectionCount();$('moments-dialog').showModal();
 }
-function updateSelectionCount(){$('selected-count').textContent=`${Math.max(0,draftSelection.size-2)} moments + cover & recap`}
+function updateSelectionCount(){$('selected-count').textContent=draftSelection.size>36?'Choose up to 36 chapters.':`${Math.max(0,draftSelection.size-2)} moments + cover & recap`;$('apply-moments').disabled=draftSelection.size>36}
 function receipt(about=false){
  pause();const card=currentCard(),wrap=state.wrap,financial=['breakthrough','small-position'].includes(card.kind),chart=!!card.chart;
  const editorialNote=about&&wrap.editorial?.status==='curated'?'<h3>How the chapters were chosen</h3><p>Perplexity Decider helped select these chapters from verified moments. Figures and source receipts come from the original records. Headlines use a reviewed copy library.</p>':'';
@@ -183,14 +185,14 @@ async function exportFontData(){
  if(!fontData)fontData=Promise.all(['BarlowCondensed-ExtraBold.ttf','DM-Sans.ttf','IBMPlexMono-Medium.ttf','InstrumentSerif-Italic.ttf'].map(async name=>{const response=await fetch('/assets/fonts/'+name);if(!response.ok)throw Error('Font unavailable');return blobDataUrl(await response.blob())}));
  return fontData;
 }
-async function saveCard(xSummary=false){
+async function createImage(xSummary=false){
  if(!state.wrap)return;
  pause();
  const width=xSummary?1600:1080,height=xSummary?900:1920;
- const name=state.handle?(xSummary?state.wrap.profile.handle:state.wrap.id):'wallet';
+ const name=state.handle?state.wrap.profile.handle:'trader';
  const safeName=name.replace(/^@/,'').replace(/[^a-z0-9_-]/gi,'-');
  const filename=`trenchbook-${safeName}-${xSummary?'x-summary':currentCard().kind}.png`;
- const createSvg=()=>xSummary?new DOMParser().parseFromString(renderXSummary(state.wrap,selectedCards(),state),'image/svg+xml').documentElement:$('card-frame').querySelector('svg').cloneNode(true);
+ const createSvg=()=>new DOMParser().parseFromString(xSummary?renderXSummary(state.wrap,selectedCards(),state):renderCard(currentCard(),state.wrap,state,{index:state.index,total:selectedCards().length}),'image/svg+xml').documentElement;
  const buttons=(xSummary?['save-x','overview-x','mobile-x']:['save-card','mobile-save']).map($).filter(Boolean);
  const label=xSummary?'Save X card (16:9)':'Save card';
  buttons.forEach(b=>{b.disabled=true;b.querySelector('span:last-child').textContent='Preparing…'});
@@ -198,9 +200,10 @@ async function saveCard(xSummary=false){
   const svg=createSvg();await document.fonts.ready;const [fonts]=await Promise.all([exportFontData(),embedCardImages(svg)]);svg.setAttribute('width',width);svg.setAttribute('height',height);
   const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent=`@font-face{font-family:'Trenchbook Display';src:url('${fonts[0]}') format('truetype');font-weight:800}@font-face{font-family:'Trenchbook Sans';src:url('${fonts[1]}') format('truetype');font-weight:100 900}@font-face{font-family:'Trenchbook Mono';src:url('${fonts[2]}') format('truetype');font-weight:500}@font-face{font-family:'Trenchbook Serif';src:url('${fonts[3]}') format('truetype');font-style:italic;font-weight:400}`;svg.prepend(style);
   const source=new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'});const sourceUrl=URL.createObjectURL(source);const img=new Image();
-  try{img.src=sourceUrl;await img.decode();const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(img,0,0,width,height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Export failed');const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('Card saved')}finally{URL.revokeObjectURL(sourceUrl)}
- }catch{toast('The card couldn’t export. Please try again.')}finally{buttons.forEach(b=>{b.disabled=false;b.querySelector('span:last-child').textContent=label})}
+  try{img.src=sourceUrl;await img.decode();const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(img,0,0,width,height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Export failed');return{blob,filename}}finally{URL.revokeObjectURL(sourceUrl)}
+ }finally{buttons.forEach(b=>{b.disabled=false;b.querySelector('span:last-child').textContent=label})}
 }
+async function saveCard(xSummary=false){try{const{blob,filename}=await createImage(xSummary);const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('Card saved')}catch{toast('The card couldn’t export. Please try again.')}}
 async function copyCaption(){
  const value=caption();try{await navigator.clipboard.writeText(value);toast('Caption copied')}catch{const field=$('sharing-dialog').open?$('mobile-caption'):$('caption');field.focus();field.select();toast('Select and copy the caption below')}
 }
@@ -227,7 +230,7 @@ $('chapter-list').addEventListener('click',e=>{const button=e.target.closest('[d
 $('overview-grid').addEventListener('click',e=>{const button=e.target.closest('[data-open-card]');if(button){state.index=Number(button.dataset.openCard);state.mode='story';render(true)}});
 for(const id of ['choose-moments','overview-choose','mobile-chapters'])$(id).addEventListener('click',openMoments);
 $('moments-grid').addEventListener('change',e=>{if(e.target.type!=='checkbox')return;e.target.checked?draftSelection.add(e.target.value):draftSelection.delete(e.target.value);updateSelectionCount()});
-$('apply-moments').addEventListener('click',()=>{const before=currentCard().id;state.selected=new Set(draftSelection);const index=selectedCards().findIndex(c=>c.id===before);state.index=index>=0?index:Math.min(state.index,selectedCards().length-1);$('moments-dialog').close();render(true)});
+$('apply-moments').addEventListener('click',()=>{const before=currentCard().id;state.selected=new Set(draftSelection);const index=selectedCards().findIndex(c=>c.id===before);state.index=index>=0?index:Math.min(state.index,selectedCards().length-1);$('moments-dialog').close();render(true);savePreferences()});
 document.querySelectorAll('.close-dialog').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}}));
 for(const [id,key]of [['show-amounts','amounts'],['show-handle','handle']])$(id).addEventListener('change',e=>{state[key]=e.target.checked;savePreferences();render()});
@@ -247,10 +250,28 @@ document.addEventListener('keydown',e=>{if(!state.wrap||document.querySelector('
 let resumeMotionOnVisible=false;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resumeMotionOnVisible=!sceneMotion.isPaused();pause()}else if(resumeMotionOnVisible){sceneMotion.resume();resumeMotionOnVisible=false}});
 window.addEventListener('pagehide',event=>{pause();sceneMotion.clear();if(!event.persisted)music.dispose()});
-void startAuthentication({onSignedIn:boot,onSignedOut:()=>{
+function clear(){
  ++requestToken;pause();state.wrap=null;state.selected=new Set();
  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
  $('video-preview').pause();$('video-preview').removeAttribute('src');
  for(const id of ['workspace','overview','mobile-share','loading','error'])$(id).hidden=true;
  $('card-frame').replaceChildren();$('overview-grid').replaceChildren();
-}});
+}
+function sharingOptions(){return{cards:selectedCards().map(c=>c.id),amounts:state.amounts,handle:state.handle,music:state.music,motion:state.motion,timezone:state.timezone}}
+async function mount(model,preferences={}){
+ pause();state.wrap=model;state.selected=new Set(preferences.cards||model.defaultSelection);state.index=0;state.mode='story';state.focus=true;
+ for(const key of ['amounts','handle','music','motion'])state[key]=preferences[key]!==false;
+ state.timezone=preferences.timezone||model.period.timezone||'UTC';
+ await document.fonts.ready;
+ const index=selectedCards().findIndex(c=>c.id===location.hash.slice(1));if(index>=0)state.index=index;
+ render();hide();
+}
+function hide(){pause();for(const id of ['workspace','overview','mobile-share','loading','error'])$(id).hidden=true;document.body.classList.remove('focus-mode')}
+function show(){state.mode='story';state.focus=true;render(true)}
+export const reader={mount,show,hide,clear,play,pause,go,openMoments,receipt,createImage,caption,toast,
+ get model(){return state.wrap},get cards(){return state.wrap?selectedCards():[]},get index(){return state.index},
+ get options(){return sharingOptions()},get snapshot(){return{wrap:state.wrap.id,snapshotId:state.wrap.snapshotId,...sharingOptions()}},
+ setOptions(values){Object.assign(state,values);if(values.cards)state.selected=new Set(values.cards);render();hide();savePreferences()},
+ preview(card,index=0){return renderCard(card,state.wrap,state,{index,total:selectedCards().length})},
+ summary(){return renderXSummary(state.wrap,selectedCards(),state)}
+};

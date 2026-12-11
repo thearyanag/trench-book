@@ -19,6 +19,7 @@ from urllib.error import HTTPError, URLError
 from .access import AccessRequired, RetryLater, save_credential
 from .ingest import NoRedirect
 from .social import atomic_json
+from .concurrency import path_lock
 
 AUTH_URL = "https://privy.fomo.family/api/v1/sessions"
 DATA_URL = "https://prod-api.fomo.family/"
@@ -85,6 +86,13 @@ class FomoSession:
 
     @contextmanager
     def _locked(self):
+        # flock also protects separate processes; this explicit RLock protects
+        # concurrent worker threads and platform-specific file-lock semantics.
+        with path_lock(self.state_file):
+            with self._file_locked():yield
+
+    @contextmanager
+    def _file_locked(self):
         self.state_file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         lock_file = self.state_file.with_suffix(".lock")
         fd = os.open(lock_file, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)

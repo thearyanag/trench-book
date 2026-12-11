@@ -88,7 +88,7 @@ export function describeCard(card,wrap,state){
  }
 }
 
-export function renderCard(card,wrap,state,{index=0,total=1}={}){
+export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
  const th=surfaceFor(card),id='c'+(++sequence),v=card.values||{},frame=id+'-frame';
  const mono={family:'Mono',weight:500};
  const integer=n=>Number(n).toLocaleString('en-US');
@@ -391,16 +391,30 @@ export function renderCard(card,wrap,state,{index=0,total=1}={}){
     +rule(848,.28)+text(edition.caption,32,882,18,'#E5E2DC',{width:476});
   }
  }else if(card.kind==='cover'){
-  const stats=wrap.sourceType==='fomo'?[[v.positions,'POSITIONS CLOSED'],[v.tokens,'TOKENS TRADED']]:card.statsGrid?.length?card.statsGrid.slice(0,3).map(item=>[item.value,item.label.toUpperCase()]):[[wrap.stats.swaps,'TRADES'],[wrap.stats.activeDays,'ACTIVE DAYS']];
+  const stats=wrap.sourceType==='fomo'?[[v.positions,'POSITIONS CLOSED'],[v.tokens,'TOKENS TRADED']]:card.statsGrid?.length?card.statsGrid.slice(0,bookRecap?2:3).map(item=>[item.value,item.label.toUpperCase()]):[[wrap.stats.swaps,'TRADES'],[wrap.stats.activeDays,'ACTIVE DAYS']];
   // The tall crop leaves a column for the stats and keeps the torch inside the frame.
-  content=fadeArt(engraving(art,248,74,337,865,{preserve:'none',clip:frame}),248,341)
+  content=fadeArt(engraving(art,248,74,337,bookRecap?636:865,{preserve:'none',clip:bookRecap?stage(66,700):frame}),248,341)
    +posterHead(cardHeadline('cover'),204,118,{width:326,leading:.84});
   stats.forEach(([value,title],i)=>{
    if(value==null)return;
-   const dense=stats.length>2,top=(dense?510:529)+i*(dense?117:139);
+   const dense=!!bookRecap||stats.length>2,top=(bookRecap?449:dense?510:529)+i*(bookRecap?113:dense?117:139);
    content+=rule(top,.68,244)+text(integer(value),32,top+(dense?64:74),dense?68:80,th.ink,{display:true,width:211})
     +text(title,32,top+(dense?89:105),18,th.ink,{...mono,width:211});
   });
+  if(bookRecap){
+   const recap=bookRecap.values||{};
+   const stories=bookRecap.personalRecap?(recap.stories||[]):[
+    ...[recap.highlight,recap.toughest].filter(Boolean).map((position,i)=>({token:position.token,value:position.reportedPnl,type:'money',label:i?'Featured loss':'Featured win',source:'Fomo · reported result'}))
+   ];
+   stories.slice(0,2).forEach((story,i)=>{
+    const y=704+i*93,metric=story.type==='money'?money(story.value,state.amounts,true):story.type==='multiple'?num(story.value).toFixed(2)+'×':story.type==='duration'?duration(num(story.value)):integer(story.value)+' TRADES';
+    const color=story.type==='money'?tone(story.value):th.gain;
+    content+=rule(y,.6)+tokenLogo(story.token,55,y+43,42)
+     +text(story.token?.label||story.label,86,y+39,33,th.ink,{display:true,width:195})
+     +text(metric,508,y+42,43,color,{display:true,anchor:'end',width:220})
+     +text(story.source,86,y+69,13,th.ink,{width:422});
+   });
+  }
  }else if(['thesis','fomo-thesis','best-call'].includes(card.kind)){
   const call=card.kind==='best-call',metric=call?num(v.peak).toFixed(2)+'×':money(v.reportedPnl,state.amounts,true);
   const [entry,exit]=call?[v.price,v.peakPrice]:[v.entryPrice,v.exitPrice];
@@ -432,7 +446,10 @@ export function renderCard(card,wrap,state,{index=0,total=1}={}){
   if(entry!=null||exit!=null){
    const [entryLabel,exitLabel]=call?['AT CALL','AT PEAK']:['AVG ENTRY','AVG EXIT'];
    const prices=[entry!=null?entryLabel+' '+price(entry,state.amounts):'',exit!=null?exitLabel+' '+price(exit,state.amounts):''];
-   content+=text(prices.filter(Boolean).join('  |  '),32,879,16,th.ink,{...mono,width:476});
+   const priceTone=entry!=null&&exit!=null?(num(exit)>=num(entry)?th.gain:th.loss):th.ink;
+   content+=text(prices[0],32,879,16,th.ink,{...mono,width:225})
+    +(entry!=null&&exit!=null?text('|',270,879,16,th.ink,{...mono,anchor:'middle',width:20}):'')
+    +text(prices[1],508,879,16,priceTone,{...mono,anchor:'end',width:225});
   }
  }else if(card.kind==='conviction'){
   const status=v.still_open?'STILL HOLDING':'POSITION CLOSED';

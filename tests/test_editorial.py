@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 
 from baglore.editorial import (COPY, MODEL, ENDPOINT, Decider, Editor, EditorialError, assemble,
                                candidate_state, copy_options, fingerprint, questions_for, validate_response,
-                               deck_review_request, fact_ids, strong_social)
+                               deck_review_request, deck_options, fact_ids, strong_social)
 from baglore.fomo_wrap import build_fomo_wrap
 from baglore.social import atomic_json
 from baglore.ui import ROOT, get_wrap
@@ -67,6 +67,45 @@ class Response:
 
 
 class EditorialTests(unittest.TestCase):
+    def test_deck_review_can_verify_cover_totals_and_ranked_position_results(self):
+        model = frank()
+        state, _ = deck_review_request({'social_first':model})
+        self.assertEqual(state['stats'], model['stats'])
+        self.assertEqual(state['period'], model['period'])
+        rows = {c['id']:c for c in state['completeDecks']['social_first']}
+        ranked = next(c for c in model['cards'] if c['id'] in rows and c.get('positions'))
+        self.assertEqual(rows[ranked['id']]['positions'][0]['reportedPnl'], ranked['positions'][0]['reportedPnl'])
+        self.assertNotIn('"wallet":', json.dumps(state))
+
+    def test_compact_deck_can_omit_cultural_captions_without_losing_social_moments(self):
+        model = frank()
+        fake = FakeDecider()
+        with tempfile.TemporaryDirectory() as root:
+            editor = Editor(root)
+            editor.curate(model, client=fake)
+            decisions = json.loads(editor.path(model).read_text())['decisions']
+        options = deck_options(model, decisions)
+        compact_ids = options['compact']['defaultSelection']
+        self.assertFalse(any(c['kind'] == 'special-edition' for c in model['cards'] if c['id'] in compact_ids))
+        protected = {c['id'] for c in options['social_first']['cards']
+                     if c['id'] in options['social_first']['defaultSelection'] and strong_social(c)}
+        self.assertTrue(protected <= set(compact_ids))
+
+    def test_old_deck_review_is_not_reused_for_a_changed_evidence_contract(self):
+        model = frank()
+        with tempfile.TemporaryDirectory() as root:
+            editor = Editor(root)
+            editor.curate(model, client=FakeDecider())
+            plan = json.loads(editor.path(model).read_text())
+            del plan['deckReviewPolicy']
+            atomic_json(editor.path(model), plan)
+            self.assertEqual(editor.cached(model)['editorial']['status'], 'invalid-cache')
+            # Candidate judgments remain reusable; only the deck is reviewed again.
+            fake = FakeDecider()
+            result = editor.curate(model, client=fake)
+            self.assertEqual(result['editorial']['status'], 'curated')
+            self.assertEqual(fake.requests, 1)
+
     def test_broader_pool_keeps_real_figures_and_the_existing_fallback_deck(self):
         model = frank()
         self.assertGreater(len(model["cards"]), 10)

@@ -11,9 +11,21 @@
   <link rel="preload" href="/assets/fonts/BarlowCondensed-ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/assets/fonts/DM-Sans.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/styles.css">
-  <script type="module" src="/app.js"></script>
+  <link rel="stylesheet" href="/journey.css">
+  <link rel="stylesheet" href="/desktop.css">
+  <script type="module" src="/journey.js"></script>
 </head>
 <body>
+  <div id="journey-shell" class="journey-shell" hidden>
+    <header class="journey-header">
+      <a class="journey-wordmark" href="/" data-route>TRENCHBOOK ’26</a>
+      <a class="journey-my" href="/my" data-route>MY TRENCHBOOK</a>
+      <div id="journey-account"><button id="local-account" class="local-account" aria-label="Local preview account" hidden><img src="/assets/art/core/oracle.png" alt=""></button></div>
+    </header>
+    <main id="journey-screen" tabindex="-1"></main>
+    <footer class="journey-footer"><time id="journey-date"></time><span>YOUR ANNUAL ONCHAIN TRADING STORY</span><span>TRENCHBOOK ’26</span></footer>
+  </div>
+  <nav id="watch-navigation" class="watch-navigation" hidden aria-label="Story navigation"><button id="watch-back" class="journey-icon" aria-label="Back to My Trenchbook"><img src="/assets/icons/arrow-left.svg" alt=""></button><a href="/my" data-route>TRENCHBOOK ’26</a><button id="sound-toggle" class="icon-button sound-toggle" aria-label="Turn music off" aria-pressed="true"><span class="state-symbol" aria-hidden="true"><span class="state-icon sound-live" data-icon="sound"></span><span class="state-icon sound-silent" data-icon="silent"></span></span></button><button id="watch-more" class="journey-icon" aria-label="Story options"><img src="/assets/icons/dots-three.svg" alt=""></button></nav>
   <header class="app-header">
     <a class="wordmark" href="/" aria-label="Trenchbook home">TRENCHBOOK <small class="wordmark-year">’26</small></a>
     <div class="view-switch" role="group" aria-label="View mode">
@@ -58,7 +70,7 @@
     </div>
   </main>
 
-  <div id="loading" class="loading-state"><span class="loading-mark">T</span><p>Loading the record…</p></div>
+  <div id="loading" class="loading-state" hidden><span class="loading-mark">T</span><p>Loading the record…</p></div>
   <div id="error" class="error-state" hidden><h1>This story couldn’t load.</h1><p>Reload the preview to try again.</p><button id="retry" class="button primary">Try again</button></div>
 
   <main id="workspace" class="workspace" hidden>
@@ -70,13 +82,14 @@
     </aside>
 
     <section class="player-panel" aria-label="Wrapped card player">
-      <div class="player-toolbar"><span id="chapter-counter" aria-live="polite"></span><div><button id="mobile-chapters" class="icon-button mobile-only" aria-label="Choose moments"><span data-icon="list"></span></button><button id="sound-toggle" class="icon-button sound-toggle" aria-label="Turn music off" aria-pressed="true"><span class="state-symbol" aria-hidden="true"><span class="state-icon sound-live" data-icon="sound"></span><span class="state-icon sound-silent" data-icon="silent"></span></span></button><button id="motion-toggle" class="icon-button" aria-label="Pause animations" aria-pressed="true"><span class="state-symbol" aria-hidden="true"><span class="state-icon motion-live" data-icon="motion"></span><span class="state-icon motion-still" data-icon="still"></span></span></button><button id="focus-toggle" class="icon-button" aria-label="Enter focus mode" aria-pressed="false"><span data-icon="expand"></span></button></div></div>
+      <div class="player-toolbar"><span id="chapter-counter" aria-live="polite"></span><div><button id="mobile-chapters" class="icon-button mobile-only" aria-label="Choose moments"><span data-icon="list"></span></button><button id="motion-toggle" class="icon-button" aria-label="Pause animations" aria-pressed="true"><span class="state-symbol" aria-hidden="true"><span class="state-icon motion-live" data-icon="motion"></span><span class="state-icon motion-still" data-icon="still"></span></span></button><button id="focus-toggle" class="icon-button" aria-label="Enter focus mode" aria-pressed="false"><span data-icon="expand"></span></button></div></div>
       <p id="sound-status" class="sr-only" role="status" aria-live="polite">Sound on when you play.</p>
       <div id="progress" class="story-progress" aria-hidden="true"></div>
       <div id="card-frame" class="card-frame" tabindex="0" aria-label="Story card. Use left and right arrow keys to navigate."></div>
       <p id="card-announcement" class="sr-only" aria-live="polite"></p>
       <div class="player-controls"><button id="previous" class="icon-button nav-button" aria-label="Previous card"><span data-icon="left"></span></button><button id="play" class="play-button" aria-label="Play story"><span class="state-symbol" aria-hidden="true"><span class="state-icon icon-play" data-icon="play"></span><span class="state-icon icon-pause" data-icon="pause"></span></span><span id="play-label">Play story</span></button><button id="next" class="icon-button nav-button" aria-label="Next card"><span data-icon="right"></span></button></div>
       <p class="player-hint"><span class="desktop-hint">Use <kbd>←</kbd> <kbd>→</kbd> to explore</span><span class="mobile-hint">Swipe to turn the page</span><span class="hint-dot">·</span></p>
+      <div class="watch-actions"><button id="watch-share" class="journey-button">SHARE THIS MOMENT</button><button id="watch-receipt" class="journey-link">SEE RECEIPT</button></div>
       <div class="mobile-share" id="mobile-share" hidden><button id="mobile-receipt" class="icon-button" aria-label="See the receipt"><span data-icon="receipt"></span></button><button id="mobile-save" class="button primary"><span data-icon="download"></span><span>Save card</span></button><button id="mobile-video" class="icon-button" aria-label="Save full wrap video"><span data-icon="video"></span></button><button id="mobile-options" class="icon-button" aria-label="Sharing options"><span data-icon="sliders"></span></button></div>
     </section>
 
@@ -105,5 +118,8 @@
   <dialog id="receipt-dialog" class="modal receipt-modal"><div class="modal-top"><div><span class="section-label">Source record</span><h2 id="receipt-title">The receipt.</h2></div><button class="icon-button close-dialog" aria-label="Close receipt"><span data-icon="close"></span></button></div><div id="receipt-content" class="receipt-content"></div></dialog>
   <dialog id="sharing-dialog" class="modal sharing-modal"><div class="modal-top"><h2>Your sharing options.</h2><button class="icon-button close-dialog" aria-label="Close sharing options"><span data-icon="close"></span></button></div><div id="mobile-sharing-content"></div></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="story-menu" class="modal journey-menu"><div class="modal-top"><h2>Your story.</h2><button class="icon-button close-dialog" aria-label="Close story options"><span data-icon="close"></span></button></div><button id="menu-moments" class="button secondary">Choose moments</button><button id="menu-about" class="button secondary">About this wrap</button><a id="menu-share" class="button primary" href="#" data-route>Share my year</a><button id="menu-motion" class="button secondary">Pause animations</button></dialog>
+  <dialog id="library-dialog" class="modal library-modal" aria-labelledby="library-dialog-title"><div class="modal-top"><div><span class="section-label">Your editions, on record</span><h2 id="library-dialog-title">Your archive.</h2></div><button class="icon-button close-dialog" aria-label="Close archive"><span data-icon="close"></span></button></div><div id="library-archive-content"></div></dialog>
+  <dialog id="playback-dialog" class="modal playback-modal" aria-labelledby="playback-dialog-title"><div class="modal-top"><h2 id="playback-dialog-title">Music & motion.</h2><button class="icon-button close-dialog" aria-label="Close playback options"><span data-icon="close"></span></button></div><div id="playback-dialog-content"></div><button id="playback-done" class="button primary">Done</button></dialog>
 </body>
 </html>
