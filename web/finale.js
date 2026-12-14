@@ -1,3 +1,6 @@
+import {scrapbook,tilted,reveal,mark,green,red,paper,carbon} from './scrapbook.js';
+import {editionTitle} from './edition-title.js';
+
 // Only selected chapters can contribute highlights. A price peak isn't a return.
 export const hasNumber=n=>n!=null&&String(n).trim()!==''&&Number.isFinite(Number(n));
 export function walletReturn(card){
@@ -30,19 +33,17 @@ function featuredFacts(cards,stats,options,{pct,duration,integer,eventDate}){
  const repeat=find('fomo-repeat')||find('fomo-returning')||find('returning');
  const soulmate=find('soulmate'),audience=find('fomo-audience'),seasons=find('fomo-seasons');
  const holdTime=hold?.values.holding_seconds_in_period,days=Math.floor(holdTime/86400);
- const neutral=cards.some(c=>c.factualCopy);
- let title=['ON','RECORD.'],subtitle='My year in the trenches.';
+ const title=(editionTitle(cards).toUpperCase()+'.').split(' ');
+ let subtitle='My year in the trenches.';
  if(hold?.token&&holdTime>0){
-  if(days>=30&&!neutral)title=['THE','BELIEVER.'];
   subtitle=`${days>=1?days+(days===1?' day':' days'):duration(holdTime)} in ${hold.token.label}.`;
  }else if(repeat?.token){
-  if(!neutral)title=['THE','REGULAR.'];
   subtitle=audience?.values.rank?`Top ${integer(audience.values.rank)} on Fomo, all time.`:'Back for another round.';
  }else if(soulmate?.token&&hasNumber(soulmate.values.active_days)){
   const days=soulmate.values.active_days;
   subtitle=`${integer(days)} ${Number(days)===1?'day':'days'} trading ${soulmate.token.label}.`;
- }else if(call&&!neutral){
-  title=['THE','CALLER.'];subtitle='My calls, on record.';
+ }else if(call&&title[1]==='CALLER.'){
+  subtitle='My calls, on record.';
  }else if(audience?.values.rank){
   subtitle=`Top ${audience.values.rank} on Fomo, all time.`;
  }
@@ -90,77 +91,80 @@ function featuredFacts(cards,stats,options,{pct,duration,integer,eventDate}){
 }
 
 export function renderFinale(wrap,cards,state,h){
- const {id,text,integer,rule,tokenLogo,profileAvatar,engraving,paperGrain,th,esc}=h;
- const {ink,bg,gain,loss}=th,muted='#c7c2b8';
+ const {integer,tokenLogo}=h;
+ const p=scrapbook(wrap,'summary',h);
+ const {mono,display,italic,variant,print,line,scrap}=p;
  const {title,subtitle,lead,results,mutuals,details}=featuredFacts(cards,wrap.stats,state,h);
  const cover=cards.find(c=>c.kind==='cover');
  const stats=wrap.sourceType==='fomo'?
   [[wrap.stats.positions,'POSITIONS'],[wrap.stats.tokens,'TOKENS']]:
   cover?.statsGrid?.length?cover.statsGrid.map(s=>[s.value,s.label.toUpperCase()]):
   [[wrap.stats.swaps,'TRADES'],[wrap.stats.activeDays,'ACTIVE DAYS']];
- const mono=(s,x,y,width,anchor='start',size=16,color=muted)=>text(s,x,y,size,color,{family:'Mono',anchor,width});
- const display=(s,x,y,size,width,color=ink,anchor='start')=>text(s,x,y,size,color,{display:true,width,anchor});
- const color=f=>f.sign===1?gain:f.sign===-1?loss:ink;
- const hasHandle=state.handle&&wrap.profile.handle;
- const handle=hasHandle?wrap.profile.handle:'ON RECORD';
- const header=display('TRENCHBOOK ’26',32,52,30,207)
-  +(hasHandle&&wrap.profile.avatarUrl?profileAvatar({handle:handle.replace(/^@/,''),avatarUrl:wrap.profile.avatarUrl},365,43,32):'')
-  +mono(handle,508,50,hasHandle&&wrap.profile.avatarUrl?126:245,'end',19,ink)+rule(72,.55);
- const hero=`<defs><clipPath id="${id}-hero"><rect x="13" y="72" width="514" height="368"/></clipPath><linearGradient id="${id}-shade"><stop stop-color="${bg}"/><stop offset=".58" stop-color="${bg}" stop-opacity=".78"/><stop offset="1" stop-color="${bg}" stop-opacity="0"/></linearGradient></defs>
- <g clip-path="url(#${id}-hero)">${engraving('/assets/art/core/oracle.png',204,80,368,452)}<rect x="178" y="72" width="166" height="368" fill="url(#${id}-shade)"/></g>`
-  +title.map((s,i)=>text(s,31,i?264:179,i?101:115,ink,{display:true,width:i?328:280,condense:true,motion:'headline'})).join('')
-  +text(subtitle,34,311,37,ink,{family:'Serif',width:277})+rule(344,.6,261)
-  +stats.slice(0,2).map(([n,label],i)=>display(integer(n),i?155:33,397,59,102)
-    +mono(label,i?157:35,421,i?126:105,'start',15)).join('')
-  +`<path d="M13 440H527" stroke="${ink}" stroke-opacity=".65"/>`;
+ const named=state.handle&&wrap.profile.handle;
+ const who=named||'TRADER';
+ const portrait=named&&wrap.profile.avatarUrl?wrap.profile:null;
+ const photo=portrait?print(portrait,303,99,194,244,variant*5,0,'CLASS OF ’26'):
+  tilted(reveal('print',scrap(302,99,193,245,paper,3)
+   +'<image href="/assets/art/core/oracle.png" x="309" y="106" width="179" height="230" preserveAspectRatio="xMidYMid slice"/>')
+   +p.tape(340,83,113,7),variant*4,398,221);
+ let body=photo+mark('star',443,342,48,48,red,-10)
+  +p.title(title,155,86,261)+italic(subtitle,35,273,37,255)+mark('underline',37,280,218,15,red,-4)
+  +stats.slice(0,2).map(([n,label],i)=>display(integer(n),i?163:35,371,65,107)
+   +mono(label,i?165:37,396,116,15)).join('');
 
- function feature(item,y){
-  const quote=item.detail;
-  return `<g data-motion="row">`+mono(item.label,33,y+37,462)
-   +tokenLogo(item.token,56,y+83,46)+display(item.token.label,91,y+103,57,202)
-   +display(item.value,508,y+102,71,214,color(item),'end')
-   +(quote?text(quote,33,y+145,29,ink,{family:'Serif',width:item.label==='MY PUMP CALL'?313:466}):'')
-   +(item.label==='MY PUMP CALL'?mono('CALL TO PEAK',507,y+141,148,'end',15):'')+'</g>';
+ function feature(item){
+  const call=item.label==='MY PUMP CALL';
+  return tilted(reveal('receipt',scrap(34,427,472,144,green,6)
+   +mono(item.label,52,456,242,16,carbon)
+   +tokenLogo(item.token,75,494,43,carbon)
+   +display(item.token.label,108,515,57,147,carbon)
+   +display(item.value,487,512,84,224,carbon,'end')
+   +(item.detail?italic(item.detail,51,550,27,call?290:420,carbon):'')
+   +(call?mono('CALL TO PEAK',487,548,139,15,carbon,'end'):'')
+  ),variant*1.7,270,500);
  }
+
  function pair(items,y){
   return items.map((item,i)=>{
-   const x=i?290:33,w=items.length===1?460:218;
-   return `<g data-motion="row">`+(i?`<path d="M270 ${y+22}v131" stroke="${ink}" stroke-opacity=".4"/>`:'')
-    +mono(item.label,x,y+36,w)+tokenLogo(item.token,x+16,y+72,32)
-    +display(item.token.label,x+43,y+85,37,w-43)
-    +display(item.value,x,y+149,56,w,color(item))+'</g>';
+   const x=i?291:35,w=items.length===1?465:213;
+   return reveal('row',(i?`<path d="M270 ${y+3}v134" stroke="${paper}" stroke-opacity=".45"/>`:'')
+    +mono(item.label,x,y+17,w)
+    +tokenLogo(item.token,x+17,y+56,33)
+    +display(item.token.label,x+44,y+69,37,w-44)
+    +display(item.value,x,y+134,62,w,item.sign>0?green:item.sign<0?red:paper),i);
   }).join('');
  }
+
  function extra(items,y){
   return items.map(([value,label],i)=>{
-   const x=i?290:33,w=items.length===1?463:216;
-   return mono(label,x,y+35,w)+display(value,x,y+96,60,w);
+   const x=i?291:35,w=items.length===1?462:214;
+   return mono(label,x,y+36,w)+display(value,x,y+100,63,w);
   }).join('');
  }
- let body='';
+
  if(lead&&results.length){
-  body=feature(lead,440)+rule(607,.5)+pair(results,607);
+  body+=feature(lead)+pair(results,595);
  }else if(lead||results.length){
-  body=lead?feature(lead,468):pair(results,462);
-  if(details.length)body+=rule(661,.5)+extra(details.splice(0,2),661);
+  body+=lead?feature(lead):pair(results,426);
+  if(details.length)body+=line(35,604,470)+extra(details.splice(0,2),614);
+  else body+=italic('My year on record.',270,694,52,470,paper,'middle');
  }else{
-  // A user may leave just the cover and recap selected.
+  // Cover-only edits still have aggregate activity, but no trade to feature.
   const rows=details.splice(0,2);
-  body=display('2026',31,608,188,466)+rule(652,.55)
-   +(rows.length?extra(rows,659):text('My year on record.',33,739,62,ink,{family:'Serif',width:465}));
+  body+=display('2026',34,578,191,470)+line(35,614,470)
+   +(rows.length?extra(rows,617):italic('My year on record.',35,701,59,461));
  }
- body+=rule(781,.5);
+ body+=line(35,755,470);
  if(mutuals.length){
-  const step=490/mutuals.length;
-  body+=mono('FOMO MUTUALS',33,816,145)+`<path d="M181 810H508" stroke="${ink}" opacity=".26"/>`
-   +mutuals.map((p,i)=>`<g data-motion="row">`+profileAvatar(p,52+step*i,862,40)
-     +mono('@'+p.handle,80+step*i,868,step-55,'start',17,ink)+'</g>').join('');
- }else if(details.length)body+=extra(details.slice(0,2),781);
- else body+=text('Every trade tells a story.',270,858,42,ink,{family:'Serif',width:468,anchor:'middle'});
- const footer=rule(904,.55)+mono(wrap.period.label?.replace(/, 2026$/,'').toUpperCase()||'2026',33,932,285,'start',15)
-  +mono('TRENCHBOOK.FUN',507,932,168,'end',16,ink);
- return `<svg xmlns="http://www.w3.org/2000/svg" class="story-card" viewBox="0 0 540 960" width="540" height="960" role="img" aria-labelledby="${id}-title">
- <title id="${id}-title">${esc(handle+' · '+title.join(' ')+' '+subtitle)}</title>
- <rect width="540" height="960" fill="${bg}"/>${paperGrain(id+'-grain',540,960)}
- <rect x="12" y="12" width="516" height="936" fill="none" stroke="${ink}" stroke-opacity=".66"/>${header}${hero}${body}${footer}</svg>`;
+  const step=480/mutuals.length;
+  body+=mono('FOMO MUTUALS',35,786,248)
+   +mutuals.map((person,i)=>{
+    const x=36+step*i;
+    return reveal('row',tilted(scrap(x,808,48,52,paper,1.5)+p.picture(person,x+3,811,42,46),
+     i%2?6:-5,x+24,834)+mono('@'+person.handle,x+56,842,step-61,16),i+2);
+   }).join('');
+ }else if(details.length)body+=extra(details.slice(0,2),762);
+ else body+=italic('Every trade tells a story.',270,846,43,470,paper,'middle');
+ const source=wrap.period.label?.replace(/, 2026$/,'')||'2026';
+ return p.page({who,source,title:who+' · '+title.join(' ')+' '+subtitle,body});
 }

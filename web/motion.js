@@ -44,7 +44,25 @@ export function createSceneMotion(frame,{enabled=()=>true,manual=false}={}){
     const role=el.dataset.motion,parent=el.parentElement.closest('[data-motion]');
     if(role==='ambient'||parent&&svg.contains(parent))continue;
     const order=el.dataset.order===undefined?(counters[role]||0):Number(el.dataset.order);counters[role]=(counters[role]||0)+1;
-    if(role==='headline'){
+    if(role==='print'){
+     prepare(el);
+     animate(el,[
+      {opacity:0,transform:'translateY(-30px) rotate(-5deg) scale(1.1)'},
+      {opacity:1,transform:'translateY(3px) rotate(.6deg) scale(.99)',offset:.76},
+      {opacity:1,transform:'none'}
+     ],{delay:290+order*145,duration:500});
+    }else if(role==='receipt'||role==='tape'){
+     const tape=role==='tape';
+     animate(el,[{clipPath:tape?'inset(0 100% 0 0)':'inset(0 0 100% 0)'},{clipPath:'inset(0)'}],
+      {delay:tape?705+order*145:250,duration:tape?235:525,easing:MOTION.inOut});
+    }else if(role==='pencil'){
+     animate(el,[{strokeDasharray:'1 1',strokeDashoffset:'1'},{strokeDasharray:'1 1',strokeDashoffset:'0'}],
+      {delay:835+order*100,duration:450,easing:'ease-out'});
+    }else if(role==='stamp'){
+     prepare(el);
+     animate(el,[{opacity:0,transform:'rotate(-7deg) scale(1.45)'},{opacity:1,transform:'scale(.95)',offset:.75},{transform:'none'}],
+      {delay:1050,duration:280});
+    }else if(role==='headline'){
      animate(el,[{opacity:0,transform:'translateY(42px)'},{opacity:1,transform:'translateY(0)'}],{delay:90+order*MOTION.stagger});
     }else if(role==='metric'){
      prepare(el);animate(el,[{opacity:0,transform:'translateY(24px) scale(.84)'},{opacity:1,transform:'translateY(0) scale(1)'}],{delay:450+order*90});

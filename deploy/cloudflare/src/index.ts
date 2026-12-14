@@ -3,8 +3,10 @@ import { allowedFile, MAX_FILE, STATE_PREFIX } from './policy.mjs';
 import {authCsp,backendRequest,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin,usesClerk} from './clerk-auth.mjs';
 import {containerReleaseLabels,reconcileContainerImage} from './container-lifecycle.mjs';
 import {recoveryCommand} from './recovery.mjs';
+import {directoryCache} from './yearbook.mjs';
 
 const PORT = 8080;
+const yearbook = directoryCache();
 const IDLE_MS = 2 * 60_000;
 function containerEnv(env: Env, origin: string, versionId = ''): Record<string, string> {
   return {
@@ -165,6 +167,11 @@ export default {
     if (url.pathname === '/api/auth/config') {
       try { return json({...publicAuthConfig(env),release:env.CF_VERSION_METADATA?.id||null}); }
       catch { return json({error:'Authentication is not configured'},503); }
+    }
+    if (url.pathname === '/api/yearbook') {
+      if (request.method !== 'GET') return json({error:'Method not allowed'},405);
+      try { return json({members:await yearbook(env)}); }
+      catch { return json({error:'The class could not load. Please retry.'},503); }
     }
     let principal: {userId:string;sessionId?:string;isAdmin:boolean}|null = null;
     if (isPrivateRoute(url.pathname)) {

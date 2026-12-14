@@ -155,7 +155,34 @@ body>.app-header{display:none!important}
 .journey-watching .progress-segment{background:#827f77;border-radius:0}
 .journey-watching .progress-segment.past>span{background:var(--ink)}
 .journey-watching .progress-segment.current>span{background:var(--emerald)}
-.journey-watching .card-frame,.journey-watching.focus-mode .card-frame{height:auto;width:100%;max-width:none;min-height:0;aspect-ratio:9/16;border-radius:0;border:1px solid #827f77;box-shadow:none}
+.journey-watching .card-frame,.journey-watching.focus-mode .card-frame{height:auto;width:100%;max-width:none;min-height:0;aspect-ratio:9/16;border-radius:4px;border:0;background:var(--paper);box-shadow:none}
+/* Keep the desk outside the artwork so shared images and films stay full bleed. */
+@media(min-width:761px){
+ body.journey-watching{isolation:isolate}
+ .journey-watching #workspace::before,.journey-watching #workspace::after{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ }
+ .journey-watching #workspace::before{
+  inset:-9px;
+  background:linear-gradient(180deg,#08080975,#06060718 22%,#08080922 75%,#08080960),
+    radial-gradient(ellipse at center,transparent 30%,#05050522 62%,#0303055c),
+    url('/assets/art/journey/desk.webp') center / cover;
+ }
+ .journey-watching #workspace::after{
+  background-color:#f5efde09;
+  mask-image:radial-gradient(ellipse 43% 68% at center,#000 14%,transparent 100%);
+ }
+ .journey-watching #workspace[data-light="green"]::after{background-color:#00e87820}
+ .journey-watching #workspace[data-light="red"]::after{background-color:#ff432928}
+ .journey-watching #workspace #card-frame{box-shadow:0 2px 5px 2px #000b,0 18px 32px 4px #000a,0 40px 87px -10px #000c}
+}
+@media(min-width:761px) and (prefers-reduced-motion:no-preference){
+ .journey-watching #workspace.desk-motion::after{transition:background-color .75s ease}
+ .journey-watching #workspace.desk-motion::before{
+  transform:translate3d(var(--desk-x,0px),var(--desk-y,0px),0);
+  transition:transform .35s ease-out;
+ }
+}
 .journey-watching .player-controls{display:flex;justify-content:space-evenly;width:100%;margin:16px 0;gap:0}
 .journey-watching .player-controls .icon-button{width:60px;height:44px;background:none}
 .journey-watching #play-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}

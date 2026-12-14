@@ -1,3 +1,4 @@
+import {publicPage} from './entry-route.js';
 // Clerk's browser SDK owns OAuth, session refresh and the account menu.
 // Only the publishable key comes from the app; secret keys stay on the server.
 let clerk=null,clerkEnabled=false;
@@ -56,7 +57,7 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
   authMounted=null;
  };
  const fail=error=>{
-  onSignedOut();screen.hidden=false;document.body.classList.add('auth-signed-out');
+  onSignedOut();screen.hidden=publicPage(location.pathname);document.body.classList.add('auth-signed-out');
   finishLoading();
   status.classList.remove('sr-only');
   status.textContent=error.message||'Sign-in could not connect. Please retry.';
@@ -77,7 +78,7 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
   if(config.provider!=='clerk')throw Error('X sign-in is not configured. Please retry.');
   const origin=new URL(config.frontendOrigin);
   if(origin.protocol!=='https:'||origin.pathname!=='/'||origin.search||origin.hash)throw Error('Invalid sign-in configuration');
-  clerkEnabled=true;screen.hidden=false;document.body.classList.add('auth-signed-out');
+  clerkEnabled=true;screen.hidden=publicPage(location.pathname);document.body.classList.add('auth-signed-out');
   placeholder.hidden=false;
   signIn.setAttribute('aria-busy','true');
   status.textContent='Connecting to X sign-in…';
@@ -85,7 +86,7 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
   await script(origin.origin+'/npm/@clerk/clerk-js@6/dist/clerk.browser.js',{'data-clerk-publishable-key':config.publishableKey});
   clerk=window.Clerk;
   await clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor},signInUrl:'/sign-in',signUpUrl:'/sign-up',
-   signInFallbackRedirectUrl:'/',signUpFallbackRedirectUrl:'/',
+   signInFallbackRedirectUrl:'/create',signUpFallbackRedirectUrl:'/create',
    localization:{socialButtonsBlockButton:'Continue with X'},
    appearance:{variables:{colorPrimary:'#00E878',colorBackground:'#111114',colorText:'#F2EFE9',colorInputBackground:'#1A1A1E',
     colorInputText:'#F2EFE9',borderRadius:'4px',fontFamily:'"Trenchbook Sans", sans-serif'},
@@ -95,13 +96,14 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
    const id=clerk.session?.id||null;
    if(id===previous)return;previous=id;
    if(!id){
-    onSignedOut();screen.hidden=false;controls.hidden=true;document.body.classList.add('auth-signed-out');
+    onSignedOut();screen.hidden=publicPage(location.pathname);controls.hidden=true;document.body.classList.add('auth-signed-out');
     if(userMounted){clerk.unmountUserButton(userButton);userMounted=false;}
+    if(screen.hidden)return;
     if(!authMounted){
      mounted.observe(signIn,{childList:true,subtree:true});
      authMounted=location.pathname==='/sign-up'?'sign-up':'sign-in';
-     if(authMounted==='sign-up')clerk.mountSignUp(signIn,{routing:'hash',forceRedirectUrl:'/',signInForceRedirectUrl:'/'});
-     else clerk.mountSignIn(signIn,{routing:'hash',withSignUp:true,forceRedirectUrl:'/',signUpForceRedirectUrl:'/'});
+     if(authMounted==='sign-up')clerk.mountSignUp(signIn,{routing:'hash',forceRedirectUrl:'/create',signInForceRedirectUrl:'/create'});
+     else clerk.mountSignIn(signIn,{routing:'hash',withSignUp:true,forceRedirectUrl:'/create',signUpForceRedirectUrl:'/create'});
     }
     return;
    }

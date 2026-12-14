@@ -131,7 +131,7 @@ import {recapSelection} from './web/recap.js';import {renderCard} from './web/ca
 let input='';for await(const c of process.stdin)input+=c;const m=JSON.parse(input);
 const cards=recapSelection(m.cards);const plan=makeVideoPlan(cards);
 const state={amounts:false,handle:false,timezone:'UTC'};
-const svg=cards.map((c,index)=>renderCard(c,m,state,{index,total:cards.length})).join(' ');
+const svg=cards.map((c,index)=>renderCard(c,m,state,{index,total:cards.length,chapters:cards})).join(' ');
 const few=recapSelection(cards.filter(c=>['cover','fomo-toughest','summary'].includes(c.id)));
 console.log(JSON.stringify({plan,svg,editedRecap:few.at(-1).values}));"""
         result=subprocess.run(['node','--input-type=module','-e',script],input=json.dumps(selected),
@@ -142,6 +142,7 @@ console.log(JSON.stringify({plan,svg,editedRecap:few.at(-1).values}));"""
         self.assertEqual(result['plan']['duration'], result['plan']['frames'] / 30)
         self.assertTrue(all(c['frames'] > 0 for c in chapters))
         self.assertIn('special-edition-fomo-stonk', [c['id'] for c in chapters])
+        self.assertEqual(result['svg'].count('data-scrapbook="true"'),len(chapters))
         self.assertEqual([c['id'] for c in result['plan']['chapters']],m['defaultSelection'])
         self.assertEqual(chapters[0]['arrangement'], 'light')
         self.assertEqual(chapters[-1]['arrangement'], 'full')

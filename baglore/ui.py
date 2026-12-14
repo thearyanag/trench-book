@@ -112,7 +112,7 @@ def list_wraps():
 def static_path(path):
     decoded = unquote(path)
     import re
-    if re.fullmatch(r'/(?:my|create|sign-in|sign-up|(?:creating|ready|watch|share|export|finale|sample)/[A-Za-z0-9_-]+)?/?', decoded):
+    if re.fullmatch(r'/(?:class(?:/[A-Za-z0-9_]{1,15})?|my|create|sign-in|sign-up|(?:creating|ready|watch|share|export|finale|sample)/[A-Za-z0-9_-]+)?/?', decoded):
         decoded = '/index.html'
     if any(part.startswith(".") or part == ".." for part in decoded.split("/") if part):
         return None
@@ -245,6 +245,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.personal_get(path)
                 except KeyError:
                     self.reply(404, b'{"error":"This saved item could not be found.","code":"not-found"}')
+                return
+            if path == '/api/yearbook' and getattr(self.server, 'local_preview', False):
+                # Production joins published editions with verified X accounts in the Worker.
+                self.reply(200,b'{"members":[]}')
                 return
             if path == '/api/examples':
                 examples=[]

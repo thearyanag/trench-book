@@ -30,12 +30,14 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/journey.css">
   <link rel="stylesheet" href="/desktop.css">
+  <link rel="stylesheet" href="/yearbook.css">
   <script type="module" src="/journey.js"></script>
 </head>
 <body>
+  <main id="annual" hidden></main>
   <div id="journey-shell" class="journey-shell" hidden>
     <header class="journey-header">
-      <a class="journey-wordmark" href="/" data-route>TRENCHBOOK ’26</a>
+      <a class="journey-wordmark" href="/class" data-route>TRENCHBOOK ’26</a>
       <a class="journey-my" href="/my" data-route>MY TRENCHBOOK</a>
       <div id="journey-account"><button id="local-account" class="local-account" aria-label="Local preview account" hidden><img src="/assets/art/core/oracle.png" alt=""></button></div>
     </header>
@@ -56,7 +58,7 @@
   <main id="auth-screen" class="auth-screen" aria-label="Sign in to Trenchbook" hidden>
     <div class="auth-frame">
       <header class="auth-header">
-        <a class="auth-wordmark" href="/" aria-label="Trenchbook home">TRENCHBOOK ’26</a>
+        <a class="auth-wordmark" href="/class" aria-label="Back to class">← BACK TO CLASS</a>
         <span class="auth-plate">PLATE 00 · ENTRANCE</span>
         <span class="auth-archive">VERIFIED 2026 ARCHIVE</span>
         <span class="auth-mobile-plate">PLATE 00</span>
@@ -69,7 +71,7 @@
         <div class="auth-editorial">
           <p class="auth-edition">EDITION ’26</p>
           <h1 class="auth-headline">YOUR 2026.<br>ON RECORD.</h1>
-          <p class="auth-subtitle">Every win, every scar, every conviction — bound into one book.</p>
+          <p class="auth-subtitle">Sign in to claim your place in the Class of ’26.</p>
           <div class="auth-gate">
             <div id="clerk-sign-in"></div>
             <div id="auth-placeholder" class="auth-placeholder" aria-hidden="true" hidden></div>

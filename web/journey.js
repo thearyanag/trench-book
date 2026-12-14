@@ -2,7 +2,9 @@ import {authFetch,startAuthentication} from './auth.js';
 import {reader} from './app.js';
 import {renderCard,esc} from './cards.js';
 import {storyDuration} from './motion.js';
-import {entryRoute} from './entry-route.js';
+import {entryRoute,publicPage} from './entry-route.js';
+import {showYearbook,hideYearbook} from './yearbook.js';
+import {editionTitle} from './edition-title.js';
 
 const $=id=>document.getElementById(id);
 const screen=$('journey-screen');
@@ -49,7 +51,13 @@ function sourceNames(model){
  return names.join(' + ')||'PUBLIC RECORDS';
 }
 function banner(){return me?.user.localPreview?'<span class="local-label">LOCAL PREVIEW</span>':''}
+function annual(options){
+ $('journey-shell').hidden=true;$('watch-navigation').hidden=true;
+ document.body.classList.remove('journey-watching');reader.hide();
+ showYearbook({account:me?account:null,...options});
+}
 function present(html,mode=''){
+ hideYearbook();
  screen.innerHTML=html;screen.className='journey-screen '+mode;
  $('journey-shell').hidden=false;$('watch-navigation').hidden=true;
  document.body.classList.remove('journey-watching');reader.hide();
@@ -60,57 +68,24 @@ function welcome(){
  present(`<section class="journey-hero welcome-hero"><div class="hero-copy">${stamp}<h1>YOUR 2026.<br>STARTS HERE.</h1><p class="hero-person">${esc(person())}</p><p class="serif-line">Add your wallet or profiles to make your first edition.</p><div class="hero-actions">${link('/create','CREATE MY TRENCHBOOK',true)}</div></div><div class="hero-visual">${art('queued-book')}</div></section>`,'welcome');
 }
 function form(){
- const values=readDraft();
- const fields=[['fomo','FOMO PROFILE','fomo.family/profile/your-handle'],['pump','PUMP PROFILE','pump.fun/profile/your-handle'],['wallet','SOLANA WALLET','Paste an address']];
- present(`<section class="source-stage"><div class="source-art" aria-hidden="true">${art('writing-hand','writing-art')}</div><div class="source-heading">${stamp}<h1>ADD YOUR SOURCES.</h1><p class="serif-line">Start with a wallet or profile. Add more for a fuller story.</p></div><form id="source-form" novalidate><div class="source-fields">${fields.map(([kind,label,placeholder])=>`<div class="source-row"><label for="source-${kind}">${label}<small>OPTIONAL</small></label><div class="source-input"><input id="source-${kind}" name="${kind}" value="${esc(values[kind]||'')}" placeholder="${placeholder}" maxlength="300" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="check-${kind}"><p id="check-${kind}" class="source-check" role="status"></p></div></div>`).join('')}</div><div class="source-note"><em>Any one is enough to start.</em><span>2026 · YEAR TO DATE</span></div><p id="form-error" class="flow-error" role="alert" ${me.limits.creationEnabled?'hidden':''}>${me.limits.creationEnabled?'':'Creation is not open for this beta yet. Your saved stories are still here.'}</p><div class="source-actions"><button class="journey-button" type="submit" ${me.limits.creationEnabled?'':'disabled'}>MAKE MY TRENCHBOOK</button>${me.wraps.length||me.jobs.length?link('/my','MY TRENCHBOOK'):''}</div><p class="mono-note">PUBLIC DATA. NO WALLET SIGNING.</p></form></section>`,'sources');
- wireForm();
+ const version=routeVersion;
+ annual({forming:true,formOptions:{
+  draft:readDraft(),save:writeDraft,enabled:me.limits.creationEnabled,
+  resolve:input=>api('/api/me/resolve',input),
+  async submit(inputs){
+   const job=await api('/api/me/jobs',inputs);
+   if(version===routeVersion)navigate('/creating/'+job.id);
+  }
+ }});
 }
-function normalizeSource(value){value=value.trim();return /^(?:www\.)?(?:pump\.fun|fomo\.family)\/profile\//.test(value)?'https://'+value:value}
-function wireForm(){
- const checked=new Map(),pending=new Map();let sending=false,requestKey=crypto.randomUUID();
- const inputs=()=>Object.fromEntries(['fomo','pump','wallet'].map(kind=>[kind,normalizeSource($('source-'+kind).value)]).filter(([,value])=>value));
- async function check(kind){
-  const value=normalizeSource($('source-'+kind).value),line=$('check-'+kind);
-  if(!value){checked.delete(kind);line.textContent='';line.className='source-check';return true}
-  if(checked.get(kind)?.value===value)return true;
-  if(pending.get(kind)?.value===value)return pending.get(kind).promise;
-  line.className='source-check';line.textContent='Checking…';
-  const promise=(async()=>{try{
-   const result=await api('/api/me/resolve',{kind,value});
-   if(normalizeSource($('source-'+kind)?.value||'')!==value)return false;
-   checked.set(kind,{...result,value});line.className='source-check found';
-   line.innerHTML=`${result.avatarUrl?`<img src="${esc(result.avatarUrl)}" alt="">`:icon('check')}<span>${kind==='wallet'?'ADDRESS VALID':'PROFILE FOUND'} · ${esc(result.label)}</span>`;
-   return true;
-  }catch(error){if($('check-'+kind)!==line)return false;line.className='source-check invalid';line.textContent=error.message;return false}
-  finally{if(pending.get(kind)?.value===value)pending.delete(kind)}})();
-  pending.set(kind,{value,promise});return promise;
- }
- for(const kind of ['fomo','pump','wallet']){
-  $('source-'+kind).addEventListener('blur',()=>void check(kind));
-  $('source-'+kind).addEventListener('input',()=>{checked.delete(kind);$('check-'+kind).textContent='';if(me.limits.creationEnabled)$('form-error').hidden=true;writeDraft(inputs());requestKey=crypto.randomUUID()});
- }
- $('source-form').addEventListener('submit',async event=>{
-  event.preventDefault();if(sending)return;
-  const values=inputs(),errorLine=$('form-error'),button=event.target.querySelector('[type=submit]');
-  if(!Object.keys(values).length){errorLine.textContent='Add at least one public profile or a Solana wallet.';errorLine.hidden=false;$('source-fomo').focus();return}
-  sending=true;button.disabled=true;button.textContent='CHECKING YOUR SOURCES…';errorLine.hidden=true;
-  try{
-   if(!(await Promise.all(Object.keys(values).map(check))).every(Boolean))throw Error('Check the highlighted sources and try again.');
-   writeDraft(values);button.textContent='SAVING YOUR PLACE…';
-   const job=await api('/api/me/jobs',{...values,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',requestKey});
-   navigate('/creating/'+job.id);
-  }catch(error){if($('form-error')===errorLine){errorLine.textContent=error.message;errorLine.hidden=false}}
-  finally{sending=false;if(button.isConnected){button.disabled=false;button.textContent='MAKE MY TRENCHBOOK'}}
- });
+function jobSources(job){
+ return Object.entries(job.inputs||{}).filter(([key])=>['pump','fomo','wallet'].includes(key))
+  .map(([key,value])=>`<span>${key.toUpperCase()} · ${esc(value.split(/[?#]/)[0].split('/').filter(Boolean).pop())}</span>`).join('');
 }
-function jobSources(job){return Object.entries(job.inputs||{}).filter(([name,value])=>['pump','fomo','wallet'].includes(name)&&value).map(([name,value])=>`<span>${name.toUpperCase()} · ${esc(value.split('/').filter(Boolean).pop())}</span>`).join('')}
-const stageNames=['FINDING YOUR PROFILES','READING YOUR HISTORY','BRINGING YOUR MOMENTS TOGETHER','CHOOSING YOUR CHAPTERS','GETTING YOUR STORY READY'];
-function stageIndex(phase){return({resolving:0,pump:1,fomo:1,wallet:1,enriching:2,assembling:2,editing:3,complete:4})[phase]??0}
 function showJob(job){
  if(job.status==='complete'&&job.wrapId){navigate('/ready/'+job.wrapId,{replace:true});return}
  if(!active(job)){recovery(job);return}
- const queued=job.status==='queued';const index=stageIndex(job.phase);
- present(`<section class="journey-hero progress-hero ${queued?'queue-hero':''}"><div class="hero-copy">${stamp}<h1>${queued?'YOUR BOOK<br>IS IN LINE.':'FINDING<br>YOUR MOMENTS.'}</h1>${queued?`<p class="hero-person">${job.ahead?`${job.ahead===1?'One wrap':job.ahead+' wraps'} ahead of you.`:'You’re next in line.'}</p><p class="serif-line">Your place is saved. You can come back anytime.</p><div class="job-sources">${jobSources(job)}</div>`:`<p class="serif-line">The wins, the scars, the people in between.</p><div class="progress-reading"><progress max="100" value="${Math.min(99,Math.max(0,job.progress||0))}" aria-label="Preparing your story"></progress><span>${String(index+1).padStart(2,'0')} / 05</span></div><ol class="creation-stages">${stageNames.map((name,i)=>`<li class="${i<index?'done':i===index?'now':''}">${icon(i<index?'check':i===index?'arrow-right':'clock')}<span>${i<index?['PROFILES FOUND','TRADING HISTORY READ','MOMENTS BROUGHT TOGETHER','CHAPTERS CHOSEN'][i]:name}</span></li>`).join('')}</ol>`}<div class="progress-actions">${link('/my','BACK TO MY TRENCHBOOK',true)}<p class="serif-line small">Your progress is saved.</p></div></div><div class="hero-visual">${art(queued?'queued-book':'progress-book')}</div></section>`,'creating');
+ annual({job});
 }
 function recovery(job){
  const messages={
@@ -158,6 +133,7 @@ function openArchive(){
  $('library-dialog').showModal();
 }
 function watch(play=false){
+ hideYearbook();
  screen.innerHTML='';$('journey-shell').hidden=true;$('watch-navigation').hidden=false;
  const index=reader.cards.findIndex(card=>card.id===location.hash.slice(1));
  document.body.classList.add('journey-watching');
@@ -224,11 +200,35 @@ async function route(){
  const parts=location.pathname.split('/').filter(Boolean),page=parts[0]||'home',id=parts[1];
  const play=autoPlay;autoPlay=false;
  try{
-  if(!me)return;await refresh();if(version!==routeVersion)return;
+  if(publicPage(location.pathname)){
+   const cover=location.pathname==='/';
+   const job=me?.jobs.find(active);
+   annual({cover,handle:id,job,bookId:job?null:me?.wraps[0]?.id});
+   if(!cover&&!id&&me){
+    const owner=me.user.id,bookIdBefore=me.wraps[0]?.id;
+    try{
+     const next=await api('/api/me');
+     if(version!==routeVersion||owner!==me?.user.id)return;
+     me=next;
+     const current=next.jobs.find(active);
+     const finished=job&&!current&&next.jobs.find(row=>row.id===job.id);
+     if(finished){showJob(finished);return}
+     if(current||job||next.wraps[0]?.id!==bookIdBefore)annual({cover,handle:id,job:current,bookId:current?null:next.wraps[0]?.id});
+     if(current)schedule(()=>route(),3000);
+    }catch{if(job)schedule(()=>route(),4000)}
+   }
+   return;
+  }
+  if(!me){location.reload();return}
+  await refresh();if(version!==routeVersion)return;
   const entry=entryRoute(location.pathname);
   if(entry!==location.pathname){navigate(entry,{replace:true});return}
   if(page==='my'){await library(version);return}
-  if(page==='create'){form();return}
+  if(page==='create'){
+   const running=me.jobs.find(active);
+   if(running)navigate('/creating/'+running.id,{replace:true});else form();
+   return;
+  }
   if(page==='creating'){
    const job=await api('/api/me/jobs/'+encodeURIComponent(id));if(version!==routeVersion)return;showJob(job);
    if(active(job))schedule(()=>route(),1800);return;
@@ -245,7 +245,7 @@ async function route(){
    const isSample=!id.startsWith('book-');if(isSample&&!['aryan','frankdegods'].includes(id))throw Error('Unknown sample');
    await loadEdition(id,isSample);if(version!==routeVersion)return;
    if(page==='watch'||page==='sample'){watch(play);return}
-   if(page==='ready'){ready();return}
+   if(page==='ready'){if(isSample)ready();else annual({bookId:id,ownTitle:editionTitle(reader.cards)});return}
    navigate('/watch/'+id+'#summary',{replace:true});return;
   }
   navigate('/my',{replace:true});
@@ -255,7 +255,7 @@ async function route(){
 // Route links stay ordinary links, so opening a new tab still works.
 document.addEventListener('click',event=>{
  const anchor=event.target.closest('a[data-route]');
- if(!anchor||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ if(!anchor||(!me&&!publicPage(anchor.pathname))||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
  event.preventDefault();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
  const path=anchor.getAttribute('href');navigate(path,{play:path.startsWith('/watch/')&&!path.includes('#summary')});
 });
@@ -275,9 +275,10 @@ $('library-dialog').addEventListener('close',()=>$('open-archive')?.focus({preve
 $('journey-account').append($('account-controls'));
 $('journey-date').textContent=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(new Date()).toUpperCase();
 $('local-account').addEventListener('click',()=>reader.toast('Local preview · saved only in this project'));
+if(publicPage(location.pathname))void route();
 void startAuthentication({
  async onSignedIn(value={}){
-  account=value;loading();
+  account=value;if(!publicPage(location.pathname))loading();
   try{
    await refresh();$('local-account').hidden=!me.user.localPreview;
    if(account.userId&&account.userId!==me.user.id)throw Error('Your signed-in account could not be verified. Please sign in again.');
@@ -285,5 +286,5 @@ void startAuthentication({
    await route();
   }catch{connectionError('/my')}
  },
- onSignedOut(){++routeVersion;++loadVersion;clearTimeout(pollTimer);reader.clear();clearMedia();me=null;currentId=null;lastPreferences=null;$('journey-shell').hidden=true;$('watch-navigation').hidden=true;document.body.classList.remove('journey-watching')}
+ onSignedOut(){++routeVersion;++loadVersion;clearTimeout(pollTimer);reader.clear();clearMedia();me=null;account={};currentId=null;lastPreferences=null;hideYearbook();$('journey-shell').hidden=true;$('watch-navigation').hidden=true;document.body.classList.remove('journey-watching');if(publicPage(location.pathname))void route()}
 });

@@ -2,10 +2,29 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {renderCard} from '../web/cards.js';
 import {recapSelection} from '../web/recap.js';
-import {entryRoute} from '../web/entry-route.js';
+import {entryRoute,publicPage} from '../web/entry-route.js';
+import {parseSources} from '../web/sources.js';
 
-test('sign-in and brand-home entry always lead to source entry',()=>{
- for(const path of ['/','/sign-in','/sign-up','/sso-callback','/sign-in/'])assert.equal(entryRoute(path),'/create');
+test('the cover and class are public while a sign-in goes to the source form',()=>{
+ for(const path of ['/','/class','/class/reader_1'])assert.ok(publicPage(path));
+ for(const path of ['/create','/my','/watch/book','/class/a/b'])assert.ok(!publicPage(path));
+ assert.equal(entryRoute('/'),'/');
+ for(const path of ['/sign-in','/sign-up','/sso-callback','/sign-in/'])assert.equal(entryRoute(path),'/create');
+});
+
+test('multi-paste normalizes share links and keeps the full Solana address',()=>{
+ const wallet='11111111111111111111111111111111';
+ const input='https://fomo.family/profile/reader?source=share_link&r=abc\nwww.pump.fun/profile/other/, '+wallet+' fomo.family/profile/reader';
+ assert.deepEqual(parseSources(input),{wallet,fomo:'https://fomo.family/profile/reader',pump:'https://pump.fun/profile/other'});
+});
+
+test('invalid or conflicting pastes cannot replace a previously selected source',()=>{
+ const current={fomo:'https://fomo.family/profile/reader'};
+ for(const input of ['pump.fun/profile/ok fomo.family/profile/different','https://pump.fun.fake/profile/me',
+  '2'.repeat(32),'https://pump.fun/profile/../wrong','https://somebody@fomo.family/profile/foo']){
+  assert.throws(()=>parseSources(input,current));
+  assert.deepEqual(current,{fomo:'https://fomo.family/profile/reader'});
+ }
 });
 
 test('owned results, progress, and explicitly requested saved editions retain their routes',()=>{
@@ -75,4 +94,81 @@ test('Fomo-only videos show returns and use a dash if the cost basis is absent',
  const svg=renderCard(card,{...model,sourceType:'fomo'},{amounts:false,handle:true});
  assert.match(svg,/−30\.0%/);assert.match(svg,/>—</);
  assert.doesNotMatch(svg,/•••|0\.0%<\/text>.*0\.0%<\/text>|\$60|\$20/);
+});
+
+test('a four-photo spread lists only visible mutuals, with deterministic placement and safe initials',()=>{
+ const profiles=['alfa','bravo','charlie','delta','echo'].map(handle=>({handle}));
+ profiles[0].avatarUrl='/assets/profiles/alfa.jpg';
+ const card={kind:'fomo-people',values:{profiles,observedCount:200},title:'Mutuals'};
+ const draw=()=>renderCard(card,model,{amounts:false,handle:true});
+ const first=draw();
+ for(const profile of profiles.slice(0,4))assert.ok(first.includes('@'+profile.handle));
+ assert.match(first,/4 MUTUALS/);
+ assert.doesNotMatch(first,/@echo|200 MUTUALS|undefined/);
+ assert.match(first,/alfa\.jpg/);
+ assert.match(first,/>BR<\/text>/);
+ const transforms=svg=>Array.from(svg.matchAll(/transform="rotate\([^)]+\)"/g),m=>m[0]);
+ renderCard(cover,model,{handle:true,amounts:true});
+ assert.deepEqual(transforms(first),transforms(draw()));
+ const single=renderCard({...card,kind:'reciprocal',values:{profiles:[{handle:'a&<b'}]}},model,{handle:true});
+ assert.match(single,/>1 MUTUAL</);
+ assert.match(single,/@a&amp;&lt;b/);
+});
+
+test('the holding chapter reflects the actual token, time and position status',()=>{
+ const hold={kind:'conviction',title:'Hold',token:{label:'$HOLD',logoUrl:'/assets/tokens/hold.png'},
+  values:{holding_seconds_in_period:47*3600,episode_opened_at:'2026-01-01T00:00:00Z',still_open:false}};
+ const closed=renderCard(hold,model,{handle:false});
+ assert.match(closed,/1d 23h/);
+ assert.match(closed,/\$HOLD/);
+ assert.match(closed,/hold\.png/);
+ assert.match(closed,/CLOSED/);
+ assert.doesNotMatch(closed,/@reader|still|holding\./);
+ const open=renderCard({...hold,values:{...hold.values,still_open:true},factualCopy:true,editorialHeadline:['YOUR','LONGEST','HOLD.']},
+  {...model,period:{...model.period,to:'2026-01-03T00:00:00Z'}},{handle:true});
+ assert.match(open,/JAN 3/);
+ assert.match(open,/holding\./);
+ assert.doesNotMatch(open,/BLINK|CLOSED/);
+});
+
+test('a short fallback receipt has no invented rows and keeps private amounts out of exports',()=>{
+ const card={kind:'fomo-top-five',outcome:'loss',title:'Losses',factualCopy:true,editorialHeadline:['THE TOUGHER','CHAPTERS.'],
+  values:{},positions:[{token:{label:'$LOSS'},reportedPnl:'-1234.56',returnRatio:-.42}]};
+ const render=amounts=>renderCard(card,model,{handle:true,amounts});
+ assert.match(render(true),/−\$1,234\.56/);
+ const exported=render(false);
+ assert.match(exported,/−42\.0%/);
+ assert.match(exported,/>1 POSITION</);
+ assert.match(exported,/THE TOUGHER/);
+ assert.doesNotMatch(exported,/1,234|TUITION|PAID IN FULL|ouch\.|>02</);
+});
+
+test('a call, a wallet gain and a later price move stay distinct in a shared scrapbook',()=>{
+ const title='Trade';
+ const token={label:'$PEN',logoUrl:'/assets/tokens/pen.webp'};
+ const cards=[
+  {title,token,kind:'best-call',values:{peak:4,price:.123,quote:'already in for $200',at:1780000000}},
+  {title,token,kind:'breakthrough',entrySpend:'200',values:{realized_pnl_usd_gross:80}},
+  {title,token,kind:'ran-after',values:{hypothetical_price_change:1.6},chart:{points:[{time:1,value:5},{time:2,value:13}]}}
+ ];
+ const svg=cards.map((c,index)=>renderCard(c,model,{amounts:false,handle:false},{index,total:cards.length}));
+ for(const output of svg){
+  assert.match(output,/scrapbook\/paper\.webp/);
+  assert.match(output,/pen\.webp/);
+  assert.doesNotMatch(output,/@reader|\$200|\$0\.123|\$80|NaN|undefined/);
+ }
+ assert.match(svg[0],/4\.00×.*FROM CALL TO PEAK/s);
+ assert.match(svg[1],/\+40\.0%.*BEFORE FEES/s);
+ assert.match(svg[2],/\+160\.0%.*PRICE RISE AFTER YOU SOLD/s);
+ assert.match(svg[2],/data-motion="trace"/);
+});
+
+test('special editions without a realized return display activity without inventing P&L',()=>{
+ const edition={kind:'special-edition',title:'A token',token:{label:'$PEN',network:'Solana'},
+  specialEdition:{editionTag:'CLASSIC',art:'/assets/art/tokens/pen.png',caption:'A classic.',headline:['YOU TRADED','$PEN.']},
+  values:{tradeCount:3,firstAt:'2026-02-15T00:00:00Z'}};
+ const svg=renderCard(edition,model,{amounts:false,handle:true});
+ assert.match(svg,/3 TRADES/);
+ assert.match(svg,/pen\.png/);
+ assert.doesNotMatch(svg,/FOMO RETURN|%|undefined|NaN/);
 });

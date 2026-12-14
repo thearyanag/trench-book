@@ -82,11 +82,14 @@ class VideoExports:
 
     def _revision(self):
         files=['web/cards.js','web/card-copy.js','web/fomo-cards.js','web/motion.js','web/music.js',
-               'web/recap.js','web/finale.js','web/video-plan.js','web/render-video.html','web/render-video.js',
+               'web/recap.js','web/finale.js','web/edition-title.js','web/scrapbook.js','web/scrapbook-pages.js',
+               'web/scrapbook-activity.js','web/scrapbook-trades.js',
+               'web/video-plan.js','web/render-video.html','web/render-video.js',
                'scripts/render_wrap_video.mjs','baglore/video.py','package-lock.json','web/assets/music/baglore-groove/manifest.json']
         files+=['web/assets/fonts/BarlowCondensed-ExtraBold.ttf','web/assets/fonts/DM-Sans.ttf',
                 'web/assets/fonts/IBMPlexMono-Medium.ttf','web/assets/fonts/InstrumentSerif-Italic.ttf']
         files+=['web/assets/music/baglore-groove/'+name+'.wav' for name in ('full','light','sparse')]
+        files+=['web/assets/art/scrapbook/'+name+'.webp' for name in ('eye','paper','tape')]
         digest=hashlib.sha256()
         for file in files:
             digest.update((self.root/file).read_bytes())

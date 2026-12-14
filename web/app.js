@@ -28,6 +28,25 @@ let profiles=[],draftSelection=new Set(),toastTimer,requestToken=0;
 const sceneMotion=createSceneMotion($('card-frame'),{enabled:()=>state.motion&&!reducedMotion.matches&&state.mode==='story'});
 const selectedCards=()=>recapSelection(state.wrap.cards.filter(c=>state.selected.has(c.id)));
 const currentCard=()=>selectedCards()[state.index];
+const desk=$('workspace');
+const finePointer=matchMedia('(min-width:761px) and (hover:hover) and (pointer:fine)');
+function deskLight(card){
+ if(card.outcome==='loss'||['ran-after','drawdown'].includes(card.kind))return 'red';
+ if(card.outcome==='gain'||['clean-exit','conviction'].includes(card.kind))return 'green';
+ const value=Number(card.values?.reportedPnl??card.values?.realized_pnl_usd_gross??card.values?.peak);
+ return value<0?'red':value>0?'green':'neutral';
+}
+function centerDesk(){
+ desk.style.removeProperty('--desk-x');
+ desk.style.removeProperty('--desk-y');
+}
+document.addEventListener('pointermove',event=>{
+ if(desk.hidden||!finePointer.matches||!desk.classList.contains('desk-motion')||event.pointerType!=='mouse')return;
+ desk.style.setProperty('--desk-x',((.5-event.clientX/innerWidth)*14).toFixed(1)+'px');
+ desk.style.setProperty('--desk-y',((.5-event.clientY/innerHeight)*10).toFixed(1)+'px');
+},{passive:true});
+document.documentElement.addEventListener('pointerleave',centerDesk);
+finePointer.addEventListener('change',centerDesk);
 let musicState={status:'idle',arrangement:'light',playing:false},musicErrorShown=false;
 const music=createAdaptiveMusic({onChange:value=>{
  musicState=value;musicControls();
@@ -84,6 +103,9 @@ function render(animate=false,direction=1){
  playbackControls();
  music.setCard(card);musicControls();
  const moving=state.motion&&!reducedMotion.matches;$('motion-toggle').classList.toggle('is-off',!moving);$('motion-toggle').disabled=reducedMotion.matches;
+ desk.dataset.light=deskLight(card);
+ desk.classList.toggle('desk-motion',moving);
+ if(!moving)centerDesk();
  $('motion-toggle').setAttribute('aria-pressed',String(moving));$('motion-toggle').setAttribute('aria-label',moving?'Pause animations':'Play animations');
  $('motion-toggle').title=reducedMotion.matches?'Reduced motion is enabled on your device':moving?'Pause animations':'Play animations';
  $('focus-toggle').setAttribute('aria-pressed',String(state.focus));$('focus-toggle').setAttribute('aria-label',state.focus?'Exit focus mode':'Enter focus mode');$('focus-toggle').innerHTML=icon(state.focus?'collapse':'expand');
