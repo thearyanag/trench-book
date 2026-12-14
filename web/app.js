@@ -1,10 +1,8 @@
-import {renderXSummary} from './x-summary.js';
 import {authFetch} from './auth.js';
-import {renderCard,describeCard,surfaceFor,esc,hoursFor} from './cards.js';
+import {renderCard,surfaceFor,esc} from './cards.js';
 import {createSceneMotion,storyDuration} from './motion.js';
 import {recapSelection} from './recap.js';
 import {createAdaptiveMusic} from './music.js';
-import {createVideoExporter} from './video-export.js';
 
 const icons={
  sound:'m11 5-6 4H2v6h3l6 4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14',silent:'m11 5-6 4H2v6h3l6 4zM16 9l6 6m0-6-6 6',
@@ -49,7 +47,6 @@ function musicControls(){
 function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').classList.add('visible');toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2500)}
 function savePreferences(){document.dispatchEvent(new CustomEvent('story-preferences',{detail:sharingOptions()}))}
 function updateLocation(){if(!document.body.classList.contains('journey-watching'))return;const url=new URL(location.href);url.hash=currentCard().id;history.replaceState(null,'',url)}
-function caption(){const card=currentCard();return`${!['cover','summary'].includes(card.kind)&&state.handle?(card.subjectHandle||state.wrap.profile.handle)+' · ON RECORD\n':''}${describeCard(card,state.wrap,state)}\n\n${state.wrap.period.label}\n#Trenchbook`}
 function renderProgress(){const cards=selectedCards();$('progress').innerHTML=cards.map((c,i)=>`<span class="progress-segment ${i<state.index?'past':i===state.index?'current':''}"><span></span></span>`).join('');$('progress').style.setProperty('--played',state.playing?'0':'1')}
 
 function playbackControls(){
@@ -59,7 +56,7 @@ function playbackControls(){
 function render(animate=false,direction=1){
  if(!state.wrap)return;
  const cards=selectedCards();state.index=Math.min(Math.max(0,state.index),cards.length-1);const card=cards[state.index];
- $('workspace').hidden=state.mode!=='story';$('overview').hidden=state.mode!=='overview';$('mobile-share').hidden=state.mode!=='story';
+ $('workspace').hidden=state.mode!=='story';$('overview').hidden=state.mode!=='overview';
  $('story-view').classList.toggle('active',state.mode==='story');$('overview-view').classList.toggle('active',state.mode==='overview');
  $('story-view').setAttribute('aria-pressed',String(state.mode==='story'));$('overview-view').setAttribute('aria-pressed',String(state.mode==='overview'));
  $('period-label').textContent=state.wrap.period.label;$('overview-period').textContent=state.wrap.period.label;
@@ -72,12 +69,18 @@ function render(animate=false,direction=1){
  if(state.wrap.profile.avatarUrl){const avatar=document.createElement('img');avatar.src=state.wrap.profile.avatarUrl;avatar.alt='';avatar.width=32;avatar.height=32;avatar.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';$('profile-avatar').append(avatar)}else $('profile-avatar').textContent=state.wrap.profile.initials||state.wrap.profile.name[0];
  $('chapter-counter').textContent=`Card ${String(state.index+1).padStart(2,'0')} of ${cards.length}`;
  $('chapter-list').innerHTML=cards.map((c,i)=>`<button class="chapter ${i===state.index?'active':''}" data-chapter="${i}" ${i===state.index?'aria-current="step"':''}><span class="chapter-num">${String(i+1).padStart(2,'0')}</span><span class="chapter-label">${esc(c.title)}</span><span class="chapter-dot"></span></button>`).join('');
- sceneMotion.mount(renderCard(card,state.wrap,state,{index:state.index,total:cards.length}),{animate:animate&&state.mode==='story',direction});
+ const markup=renderCard(card,state.wrap,state,{index:state.index,total:cards.length,chapters:cards});
+ sceneMotion.mount(markup,{animate:animate&&state.mode==='story',direction});
  $('card-announcement').textContent=`${state.index+1} of ${cards.length}. ${card.title}.`;
- $('current-title').textContent=card.title;$('current-description').textContent=describeCard(card,state.wrap,state);$('caption').value=caption();
- $('show-amounts').checked=state.amounts;$('show-handle').checked=state.handle;$('timezone-row').hidden=card.kind!=='hours';$('timezone-select').value=state.timezone;
- $('previous').disabled=state.index===0;$('next').disabled=false;
- $('next').setAttribute('aria-label',state.index===cards.length-1?'Finish story':'Next card');
+ const finale=card.kind==='summary';
+ $('watch-back').setAttribute('aria-label',finale?'Previous card':'Back to My Trenchbook');
+ $('workspace').classList.toggle('at-recap',finale);
+ $('recap-actions').hidden=!finale;
+ $('watch-receipt').hidden=finale;
+ $('previous').disabled=state.index===0;
+ $('next').disabled=finale;
+ if(finale&&document.body.classList.contains('journey-watching'))void prepareRecap(markup);
+ else resetRecap();
  playbackControls();
  music.setCard(card);musicControls();
  const moving=state.motion&&!reducedMotion.matches;$('motion-toggle').classList.toggle('is-off',!moving);$('motion-toggle').disabled=reducedMotion.matches;
@@ -89,8 +92,7 @@ function render(animate=false,direction=1){
  if(state.mode==='overview')$('overview-grid').innerHTML=cards.map((c,i)=>`<button class="overview-card" data-open-card="${i}" aria-label="Open ${esc(c.title)}"><div class="mini-frame">${renderCard(c,state.wrap,state,{index:i,total:cards.length})}</div><p><span>${String(i+1).padStart(2,'0')}</span>${esc(c.title)}</p></button>`).join('');
 }
 
-function finish(){pause();document.dispatchEvent(new CustomEvent('story-complete'))}
-function go(index){if(index>=selectedCards().length){finish();return}const next=Math.min(Math.max(index,0),selectedCards().length-1);if(next===state.index)return;const direction=next>state.index?1:-1;state.index=next;state.playingSince=performance.now();render(true,direction)}
+function go(index){if(index>=selectedCards().length){pause();return}const next=Math.max(index,0);if(next===state.index)return;const direction=next>state.index?1:-1;state.index=next;state.playingSince=performance.now();render(true,direction)}
 function changeMode(mode){pause();state.mode=mode;if(mode==='overview')state.focus=false;render()}
 function play(){
  const replay=state.index===selectedCards().length-1;
@@ -99,7 +101,7 @@ function play(){
  if(state.music)void music.play(currentCard());
  const tick=now=>{
   if(!state.playing)return;const fraction=Math.min(1,(now-state.playingSince)/storyDuration(currentCard().kind));$('progress').style.setProperty('--played',String(fraction));
-  if(fraction===1){if(state.index>=selectedCards().length-1){finish();return}go(state.index+1)}
+  if(fraction===1){if(state.index>=selectedCards().length-1){pause();return}go(state.index+1)}
   state.animation=requestAnimationFrame(tick);
  };state.animation=requestAnimationFrame(tick);
 }
@@ -107,7 +109,7 @@ function pause({freeze=false}={}){state.playing=false;cancelAnimationFrame(state
 
 async function loadWrap(id){
  music.pause();
- const token=++requestToken;state.playing=false;cancelAnimationFrame(state.animation);sceneMotion.clear();$('card-frame').replaceChildren();$('loading').hidden=false;$('workspace').hidden=true;$('overview').hidden=true;$('mobile-share').hidden=true;$('error').hidden=true;
+ const token=++requestToken;state.playing=false;cancelAnimationFrame(state.animation);sceneMotion.clear();$('card-frame').replaceChildren();$('loading').hidden=false;$('workspace').hidden=true;$('overview').hidden=true;$('error').hidden=true;
  try{
   const response=await authFetch('/api/wraps/'+encodeURIComponent(id));if(!response.ok)throw Error('Wrap unavailable');const data=await response.json();if(token!==requestToken)return;
   await Promise.all([document.fonts.load('800 80px "Trenchbook Display"'),document.fonts.load('500 24px "Trenchbook Mono"'),document.fonts.load('italic 400 33px "Trenchbook Serif"')]);
@@ -158,16 +160,6 @@ function receipt(about=false){
  $('receipt-content').innerHTML=html;$('receipt-dialog').showModal();
 }
 
-function showSharing(){
- pause();$('mobile-sharing-content').innerHTML=`<div class="sharing-controls"><label class="switch-row"><span>Show dollar amounts</span><input id="mobile-amounts" type="checkbox" ${state.amounts?'checked':''}><span class="switch-track" aria-hidden="true"></span></label><label class="switch-row"><span>Show handle</span><input id="mobile-handle" type="checkbox" ${state.handle?'checked':''}><span class="switch-track" aria-hidden="true"></span></label></div><label class="section-label" for="mobile-caption">A caption to go with it</label><textarea id="mobile-caption" rows="5" readonly class="mobile-caption">${esc(caption())}</textarea><button id="mobile-copy" class="button secondary">${icon('copy')}Copy caption</button><button id="mobile-x" class="button secondary x-export">${icon('download')}<span>Save X card (16:9)</span></button>`;
- if(currentCard().kind==='hours'){
-  const zone=document.createElement('label');zone.className='timezone-row';zone.textContent='Chart timezone';
-  const select=document.createElement('select');select.id='mobile-timezone';select.innerHTML=$('timezone-select').innerHTML;select.value=state.timezone;zone.append(select);
-  $('mobile-sharing-content').querySelector('.sharing-controls').append(zone);
- }
- $('sharing-dialog').showModal();
-}
-
 let fontData;
 function blobDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)})}
 const imageData=new Map();
@@ -185,34 +177,57 @@ async function exportFontData(){
  if(!fontData)fontData=Promise.all(['BarlowCondensed-ExtraBold.ttf','DM-Sans.ttf','IBMPlexMono-Medium.ttf','InstrumentSerif-Italic.ttf'].map(async name=>{const response=await fetch('/assets/fonts/'+name);if(!response.ok)throw Error('Font unavailable');return blobDataUrl(await response.blob())}));
  return fontData;
 }
-async function createImage(xSummary=false){
- if(!state.wrap)return;
- pause();
- const width=xSummary?1600:1080,height=xSummary?900:1920;
- const name=state.handle?state.wrap.profile.handle:'trader';
- const safeName=name.replace(/^@/,'').replace(/[^a-z0-9_-]/gi,'-');
- const filename=`trenchbook-${safeName}-${xSummary?'x-summary':currentCard().kind}.png`;
- const createSvg=()=>new DOMParser().parseFromString(xSummary?renderXSummary(state.wrap,selectedCards(),state):renderCard(currentCard(),state.wrap,state,{index:state.index,total:selectedCards().length}),'image/svg+xml').documentElement;
- const buttons=(xSummary?['save-x','overview-x','mobile-x']:['save-card','mobile-save']).map($).filter(Boolean);
- const label=xSummary?'Save X card (16:9)':'Save card';
- buttons.forEach(b=>{b.disabled=true;b.querySelector('span:last-child').textContent='Preparing…'});
- try{
-  const svg=createSvg();await document.fonts.ready;const [fonts]=await Promise.all([exportFontData(),embedCardImages(svg)]);svg.setAttribute('width',width);svg.setAttribute('height',height);
+async function createRecapFile(markup,name){
+  const filename=`trenchbook-${name.replace(/^@/,'').replace(/[^a-z0-9_-]/gi,'-')}-2026.png`;
+  const svg=new DOMParser().parseFromString(markup,'image/svg+xml').documentElement;
+  const [fonts]=await Promise.all([exportFontData(),embedCardImages(svg)]);
+  const width=1080,height=1920;
+  svg.setAttribute('width',width);svg.setAttribute('height',height);
   const style=document.createElementNS('http://www.w3.org/2000/svg','style');style.textContent=`@font-face{font-family:'Trenchbook Display';src:url('${fonts[0]}') format('truetype');font-weight:800}@font-face{font-family:'Trenchbook Sans';src:url('${fonts[1]}') format('truetype');font-weight:100 900}@font-face{font-family:'Trenchbook Mono';src:url('${fonts[2]}') format('truetype');font-weight:500}@font-face{font-family:'Trenchbook Serif';src:url('${fonts[3]}') format('truetype');font-style:italic;font-weight:400}`;svg.prepend(style);
   const source=new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'});const sourceUrl=URL.createObjectURL(source);const img=new Image();
-  try{img.src=sourceUrl;await img.decode();const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(img,0,0,width,height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Export failed');return{blob,filename}}finally{URL.revokeObjectURL(sourceUrl)}
- }finally{buttons.forEach(b=>{b.disabled=false;b.querySelector('span:last-child').textContent=label})}
-}
-async function saveCard(xSummary=false){try{const{blob,filename}=await createImage(xSummary);const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);toast('Card saved')}catch{toast('The card couldn’t export. Please try again.')}}
-async function copyCaption(){
- const value=caption();try{await navigator.clipboard.writeText(value);toast('Caption copied')}catch{const field=$('sharing-dialog').open?$('mobile-caption'):$('caption');field.focus();field.select();toast('Select and copy the caption below')}
+  try{img.src=sourceUrl;await img.decode();const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(img,0,0,width,height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Export failed');return new File([blob],filename,{type:'image/png'})}finally{URL.revokeObjectURL(sourceUrl)}
 }
 
+// Pre-render so the native share sheet can open synchronously in the tap handler.
+let recapFile=null,recapVersion=0;
+const shareButton=$('share-year');
+function resetRecap(){
+ ++recapVersion;recapFile=null;shareButton.disabled=true;
+}
+async function prepareRecap(markup){
+ resetRecap();
+ const version=recapVersion;
+ try{
+  const file=await createRecapFile(markup,state.handle&&state.wrap.profile.handle||'trader');
+  if(version===recapVersion)recapFile=file;
+ }catch{
+  fontData=null;
+  if(version===recapVersion)toast('The recap couldn’t load. Tap Share to retry.');
+ }finally{if(version===recapVersion)shareButton.disabled=false}
+}
+function download(file){
+ const link=document.createElement('a');link.href=URL.createObjectURL(file);link.download=file.name;
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+shareButton.addEventListener('click',async()=>{
+ if(!state.wrap||currentCard().kind!=='summary')return;
+ pause();
+ const file=recapFile;
+ if(!file){
+  const cards=selectedCards();
+  await prepareRecap(renderCard(cards.at(-1),state.wrap,state,{chapters:cards,index:cards.length-1,total:cards.length}));
+  if(recapFile)toast('Your recap is ready. Tap Share.');
+  return;
+ }
+ const data={files:[file]};
+ try{
+  if(navigator.share&&navigator.canShare?.(data)){await navigator.share(data);return}
+ }catch(error){if(error.name==='AbortError'||recapFile!==file)return}
+ download(file);
+});
+$('replay').addEventListener('click',()=>{pause();play()});
 mountIcons();
-createVideoExporter({pause,toast,getSnapshot:()=>state.wrap?{
- cards:selectedCards(),options:{wrap:state.wrap.id,snapshotId:state.wrap.snapshotId,cards:selectedCards().map(c=>c.id),
-  amounts:state.amounts,handle:state.handle,music:state.music,motion:state.motion&&!reducedMotion.matches,timezone:state.timezone}
-}:null});
 document.addEventListener('error',e=>{if(e.target?.localName==='image')e.target.closest('[data-logo-image]')?.remove()},true);
 $('story-view').addEventListener('click',()=>changeMode('story'));$('overview-view').addEventListener('click',()=>changeMode('overview'));
 $('profile-select').addEventListener('change',e=>loadWrap(e.target.value));$('retry').addEventListener('click',boot);
@@ -225,7 +240,7 @@ $('sound-toggle').addEventListener('click',()=>{
  if(state.music)void music.play(currentCard());else music.pause();
  musicControls();
 });
-reducedMotion.addEventListener('change',()=>{if(state.wrap)render()});
+reducedMotion.addEventListener('change',()=>{if(state.wrap&&!$('workspace').hidden)render()});
 $('chapter-list').addEventListener('click',e=>{const button=e.target.closest('[data-chapter]');if(button)go(Number(button.dataset.chapter))});
 $('overview-grid').addEventListener('click',e=>{const button=e.target.closest('[data-open-card]');if(button){state.index=Number(button.dataset.openCard);state.mode='story';render(true)}});
 for(const id of ['choose-moments','overview-choose','mobile-chapters'])$(id).addEventListener('click',openMoments);
@@ -233,28 +248,20 @@ $('moments-grid').addEventListener('change',e=>{if(e.target.type!=='checkbox')re
 $('apply-moments').addEventListener('click',()=>{const before=currentCard().id;state.selected=new Set(draftSelection);const index=selectedCards().findIndex(c=>c.id===before);state.index=index>=0?index:Math.min(state.index,selectedCards().length-1);$('moments-dialog').close();render(true);savePreferences()});
 document.querySelectorAll('.close-dialog').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}}));
-for(const [id,key]of [['show-amounts','amounts'],['show-handle','handle']])$(id).addEventListener('change',e=>{state[key]=e.target.checked;savePreferences();render()});
-$('timezone-select').addEventListener('change',e=>{state.timezone=e.target.value;render()});
-for(const id of ['save-card','mobile-save'])$(id).addEventListener('click',()=>saveCard());
-for(const id of ['save-x','overview-x'])$(id).addEventListener('click',()=>saveCard(true));
-$('copy-caption').addEventListener('click',copyCaption);$('about-wrap').addEventListener('click',()=>receipt(true));
-for(const id of ['view-receipt','mobile-receipt'])$(id).addEventListener('click',()=>receipt());
-$('mobile-options').addEventListener('click',showSharing);
-$('mobile-sharing-content').addEventListener('change',e=>{if(e.target.id==='mobile-amounts')state.amounts=e.target.checked;else if(e.target.id==='mobile-handle')state.handle=e.target.checked;else if(e.target.id==='mobile-timezone')state.timezone=e.target.value;else return;savePreferences();render();$('mobile-caption').value=caption()});
-$('mobile-sharing-content').addEventListener('click',e=>{if(e.target.closest('#mobile-copy'))copyCaption();if(e.target.closest('#mobile-x'))saveCard(true)});
+$('about-wrap').addEventListener('click',()=>receipt(true));
 let pointerStart;
 $('card-frame').addEventListener('pointerdown',e=>{pointerStart={x:e.clientX,y:e.clientY}});
 $('card-frame').addEventListener('pointerup',e=>{if(!pointerStart)return;const x=e.clientX-pointerStart.x,y=e.clientY-pointerStart.y;pointerStart=null;if(Math.abs(x)>45&&Math.abs(x)>Math.abs(y)*1.5)go(state.index+(x<0?1:-1))});
 $('card-frame').addEventListener('pointercancel',()=>{pointerStart=null});
-document.addEventListener('keydown',e=>{if(!state.wrap||document.querySelector('dialog[open]')||e.target.closest('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();go(state.index+1)}else if(e.key==='ArrowLeft'){e.preventDefault();go(state.index-1)}else if(e.key===' '&&(e.target===$('card-frame')||e.target===document.body)){e.preventDefault();state.playing?pause({freeze:true}):play()}else if(e.key==='Escape'&&state.focus){state.focus=false;render()}});
+document.addEventListener('keydown',e=>{if(!state.wrap||$('workspace').hidden||document.querySelector('dialog[open]')||e.target.closest('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();go(state.index+1)}else if(e.key==='ArrowLeft'){e.preventDefault();go(state.index-1)}else if(e.key===' '&&(e.target===$('card-frame')||e.target===document.body)){e.preventDefault();state.playing?pause({freeze:true}):play()}else if(e.key==='Escape'&&state.focus){state.focus=false;render()}});
 let resumeMotionOnVisible=false;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resumeMotionOnVisible=!sceneMotion.isPaused();pause()}else if(resumeMotionOnVisible){sceneMotion.resume();resumeMotionOnVisible=false}});
 window.addEventListener('pagehide',event=>{pause();sceneMotion.clear();if(!event.persisted)music.dispose()});
 function clear(){
  ++requestToken;pause();state.wrap=null;state.selected=new Set();
  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
- $('video-preview').pause();$('video-preview').removeAttribute('src');
- for(const id of ['workspace','overview','mobile-share','loading','error'])$(id).hidden=true;
+ resetRecap();
+ for(const id of ['workspace','overview','loading','error'])$(id).hidden=true;
  $('card-frame').replaceChildren();$('overview-grid').replaceChildren();
 }
 function sharingOptions(){return{cards:selectedCards().map(c=>c.id),amounts:state.amounts,handle:state.handle,music:state.music,motion:state.motion,timezone:state.timezone}}
@@ -262,16 +269,14 @@ async function mount(model,preferences={}){
  pause();state.wrap=model;state.selected=new Set(preferences.cards||model.defaultSelection);state.index=0;state.mode='story';state.focus=true;
  for(const key of ['amounts','handle','music','motion'])state[key]=preferences[key]!==false;
  state.timezone=preferences.timezone||model.period.timezone||'UTC';
- await document.fonts.ready;
+ await Promise.all([document.fonts.load('800 80px "Trenchbook Display"'),document.fonts.load('500 24px "Trenchbook Mono"'),document.fonts.load('italic 400 33px "Trenchbook Serif"'),document.fonts.load('500 24px "Trenchbook Sans"')]);
  const index=selectedCards().findIndex(c=>c.id===location.hash.slice(1));if(index>=0)state.index=index;
  render();hide();
 }
-function hide(){pause();for(const id of ['workspace','overview','mobile-share','loading','error'])$(id).hidden=true;document.body.classList.remove('focus-mode')}
-function show(){state.mode='story';state.focus=true;render(true)}
-export const reader={mount,show,hide,clear,play,pause,go,openMoments,receipt,createImage,caption,toast,
+function hide(){resetRecap();pause();for(const id of ['workspace','overview','loading','error'])$(id).hidden=true;document.body.classList.remove('focus-mode')}
+function show(index=state.index){state.mode='story';state.focus=true;state.index=index;render(true)}
+export const reader={mount,show,hide,clear,play,pause,go,openMoments,receipt,toast,
  get model(){return state.wrap},get cards(){return state.wrap?selectedCards():[]},get index(){return state.index},
- get options(){return sharingOptions()},get snapshot(){return{wrap:state.wrap.id,snapshotId:state.wrap.snapshotId,...sharingOptions()}},
- setOptions(values){Object.assign(state,values);if(values.cards)state.selected=new Set(values.cards);render();hide();savePreferences()},
- preview(card,index=0){return renderCard(card,state.wrap,state,{index,total:selectedCards().length})},
- summary(){return renderXSummary(state.wrap,selectedCards(),state)}
+ get options(){return sharingOptions()},get snapshot(){return{wrap:state.wrap.id,snapshotId:state.wrap.snapshotId,...sharingOptions(),amounts:false}},
+ setOptions(values){Object.assign(state,values);if(values.cards)state.selected=new Set(values.cards);render();hide();savePreferences()}
 };

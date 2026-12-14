@@ -71,12 +71,25 @@ class VideoExportTests(unittest.TestCase):
             manager=VideoExports(tmp,lambda _:deepcopy(m))
             try:
                 with patch.object(manager,'_revision',return_value='test-revision'),patch.object(manager,'_run'):
-                    first=manager.submit(options(m));same=manager.submit(options(m))
+                    first=manager.submit(options(m));same=manager.submit({**options(m),'amounts':False})
                     self.assertEqual(first['id'],same['id']);self.assertNotIn('signature',first)
                     other=manager.submit({**options(m),'music':False});self.assertNotEqual(first['id'],other['id'])
                     with self.assertRaises(RuntimeError):manager.submit({**options(m),'motion':False})
                     with self.assertRaises(KeyError):manager.file(first['id'],'video')
             finally:manager.worker.shutdown(wait=True)
+
+    def test_existing_dollar_setting_never_reaches_new_video_or_restores_a_hidden_handle(self):
+        m=model()
+        with tempfile.TemporaryDirectory() as tmp:
+            manager=VideoExports(tmp,lambda _:deepcopy(m))
+            with patch.object(manager,'_revision',return_value='preview'),patch.object(manager,'_run') as render:
+                try:
+                    job=manager.submit({**options(m),'handle':False},owner='user_one')
+                finally:
+                    manager.worker.shutdown(wait=True)
+                self.assertFalse(job['options']['amounts'])
+                self.assertEqual(job['filename'],'trenchbook-trader-wrap.mp4')
+                self.assertEqual(render.call_args.args[2],job['options'])
 
     def test_job_identifiers_and_files_cannot_escape_the_export_directory(self):
         manager=VideoExports(ROOT,lambda _:model())

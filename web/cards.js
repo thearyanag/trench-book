@@ -1,3 +1,4 @@
+import {renderFinale,shareQuote,hasNumber,walletReturn} from './finale.js';
 import {cardHeadline} from './card-copy.js';
 import {describeFomoCard,fomoContent} from './fomo-cards.js';
 
@@ -88,7 +89,7 @@ export function describeCard(card,wrap,state){
  }
 }
 
-export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
+export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null,chapters=null}={}){
  const th=surfaceFor(card),id='c'+(++sequence),v=card.values||{},frame=id+'-frame';
  const mono={family:'Mono',weight:500};
  const integer=n=>Number(n).toLocaleString('en-US');
@@ -205,31 +206,11 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
   });
   return out+stamp(isFomo?"COULDN'T STAY AWAY.":'FULL EXITS ON RECORD.',798,76,48);
  }
- function recapPoster({stats,exhibits,status,activity=[]}){
-  const headline=card.editorialHeadline||['2026','ON RECORD.'];
-  const size=headline.length>2?Math.min(108,192/(.86*(headline.length-1))):108;
-  const editions=wrap.specialEditionsUnlocked?.length||0;
-  let out=engraving(core('columns'),243,66,308,343,{opacity:.22,preserve:'xMaxYMin slice',clip:frame})
-   +compactHead(headline,headline.length>2?153:192,size,{leading:headline.length>2?.80:.86})
-   +statsPanel(stats,346,154);
-  exhibits.forEach(({title,token,metric,color=th.gain,source},i)=>{
-   const y=524+i*(activity.length?130:150),logo=token?.logoUrl,left=logo?116:49;
-   const wideMetric=metric.length>=10,metricWidth=wideMetric?300:244,tickerWidth=(wideMetric?224:252)-left;
-   out+=`<g data-motion="row" data-order="${i}">`+panel(y,118)
-    +`<rect x="32" y="${y}" width="4" height="118" fill="${color}"/>`
-    +(logo?tokenLogo(token,75,y+59,54):'')
-    +text(title.toUpperCase(),left,y+31,15,th.ink,{...mono,width:492-left})
-    +(token?text(token.label,left,y+75,36,th.ink,{display:true,width:metric?tickerWidth:350}):'')
-    +(metric?text(metric,492,y+79,56,color,{display:true,anchor:'end',width:metricWidth}):'')
-    +(source?text(source.toUpperCase(),left,y+100,12,th.soft,{...mono,width:490-left}):'')+'</g>';
-  });
-  if(activity.length){
-   const y=exhibits.length===2?788:exhibits.length===1?672:524;
-   out+=panel(y,44)+dividers(`M270 ${y}v44`);
-   activity.forEach((item,i)=>{out+=text(item,i?286:48,y+28,15,th.ink,{...mono,width:205})});
-  }
-  const record=[status,editions?`${integer(editions)} SPECIAL EDITION${editions===1?'':'S'} UNLOCKED`:''].filter(Boolean).join(' · ');
-  return out+panel(850,42)+text(record.toUpperCase(),270,876,15,th.ink,{...mono,anchor:'middle',width:450});
+ if(card.kind==='summary'){
+  const ids=card.values?.selectedStoryIds??wrap.defaultSelection;
+  const selected=chapters??wrap.cards.filter(c=>c.kind==='cover'||!ids||ids.includes(c.id));
+  return renderFinale(wrap,selected,{handle:state.handle,amounts:false},
+   {id,text,integer,rule,tokenLogo,profileAvatar,engraving,paperGrain,th,esc,pct,duration,eventDate});
  }
  function tradeRhythm(activity){
   const all=activity?.days||[];if(!all.length)return '';
@@ -273,14 +254,14 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
   for(let k=1;k<xy.length;k++)out+=`<path data-motion="trace" data-step="${k-1}" data-steps="${xy.length-1}" pathLength="1" d="M${xy[k-1].join(' ')} L${xy[k].join(' ')}" fill="none" stroke="${points[k].value>=points[k-1].value?th.gain:th.loss}" stroke-width="4.5" stroke-linecap="round"/>`;
   out+=`<circle data-motion="dot" data-at="start" cx="${xy[0][0]}" cy="${xy[0][1]}" r="6.5" fill="${th.loss}" stroke="${th.bg}" stroke-width="2"/><circle data-motion="dot" data-at="end" cx="${xy.at(-1)[0]}" cy="${xy.at(-1)[1]}" r="6.5" fill="${color}" stroke="${th.bg}" stroke-width="2"/>`;
   out+=callout+text('You sold',32,y+h+27,15,th.loss,{weight:650})+text('Later',508,y+h+27,15,color,{weight:650,anchor:'end'});
-  out+=text(price(first.value,state.amounts),32,y+h+51,20,th.ink,{weight:650,width:210})+text(price(last.value,state.amounts),508,y+h+51,20,color,{weight:650,anchor:'end',width:210});
+  if(state.amounts)out+=text(price(first.value,state.amounts),32,y+h+51,20,th.ink,{weight:650,width:210})+text(price(last.value,state.amounts),508,y+h+51,20,color,{weight:650,anchor:'end',width:210});
   return out;
  }
  let content='';
  if(!['cover','thesis','fomo-thesis','best-call','special-edition'].includes(card.kind)){
   if(wrap.sourceType==='fomo'||card.kind.startsWith('fomo-'))content=fomoContent(card,wrap,state,{
    text,head,posterHead,ledgerHead,label,rule,note,tokenLogo,tokenPill,profileAvatar,money,price,pct,date,th,
-   mono,integer,panel,dividers,statsPanel,mutualDirectory,repeatLedger,recapPoster});
+   mono,integer,panel,dividers,statsPanel,mutualDirectory,repeatLedger});
   else switch(card.kind){
    case'soulmate':
     content=storyHead('soulmate',{},205,68);
@@ -296,7 +277,18 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
    case'conviction':break;
    case'breakthrough':case'small-position':{
     content=storyHead(card.kind,{},205,64)+tokenPill(card.token,32,355,200);
-    const gain=num(v.realized_pnl_usd_gross);content+=text(money(gain,state.amounts,true),32,520,112,gain>=0?th.gain:th.loss,{display:true,width:475})+label('Realized profit · before fees',34,559);
+    const gain=num(v.realized_pnl_usd_gross);
+    if(!state.amounts){
+     const ratio=walletReturn(card);
+     content+=text(hasNumber(ratio)?pct(ratio):gain>0?'IN PROFIT':'ON RECORD',32,520,112,tone(gain),{display:true,width:475})
+      +label(hasNumber(ratio)?'Realized gain vs. entry spend · before fees':'Wallet result · before fees',34,559);
+     if(card.receipts?.[0]?.at){
+      content+=rule(629)+text('ON RECORD',33,689,20,th.ink,mono)
+       +text(eventDate(card.receipts[0].at).toUpperCase(),32,781,93,th.ink,{display:true,width:475});
+     }
+     break;
+    }
+    content+=text(money(gain,state.amounts,true),32,520,112,gain>=0?th.gain:th.loss,{display:true,width:475})+label('Realized profit · before fees',34,559);
     if(card.entrySpend!=null){const max=Math.max(gain,num(card.entrySpend)),x=32,width=476;content+=label('Total entry spend',32,616)+text(money(card.entrySpend,state.amounts),508,616,22,th.ink,{weight:650,anchor:'end'})+`<rect x="${x}" y="634" width="${width}" height="17" rx="8.5" fill="${th.ink}" fill-opacity=".09"/><rect data-motion="bar" x="${x}" y="634" width="${Math.max(8,num(card.entrySpend)/max*width)}" height="17" rx="8.5" fill="${th.ink}" fill-opacity=".48"/>`+label('Realized gain',32,704)+text(money(gain,state.amounts,true),508,704,22,th.gain,{weight:650,anchor:'end'})+`<rect x="${x}" y="722" width="${width}" height="17" rx="8.5" fill="${th.ink}" fill-opacity=".09"/><rect data-motion="bar" x="${x}" y="722" width="${Math.max(8,gain/max*width)}" height="17" rx="8.5" fill="${th.gain}"/>`}
     content+=note(['A trade worth remembering.'],850);break;
    }
@@ -337,23 +329,6 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
     content+=note(['Trade frequency by period.'],864);break;
    }
    case'reciprocal':content=mutualDirectory(false);break;
-   case'summary':{
-    const stats=[[integer(wrap.stats.swaps),'TRADES'],[integer(wrap.stats.activeDays),'ACTIVE DAYS']];
-    if(card.personalRecap){
-     const exhibits=v.stories.map(s=>({title:s.label,token:s.token,source:s.source,
-      metric:s.type==='money'?money(s.value,state.amounts,true):s.type==='multiple'?num(s.value).toFixed(2)+'×':s.type==='duration'?duration(num(s.value)):integer(s.value)+' TRADES',
-      color:s.type==='money'?tone(s.value):th.gain}));
-     content=recapPoster({stats,exhibits,status:v.socialNote||'Selected moments on record.'});
-    }else{
-     const {soulmate,bestCall,longestHoldSeconds}=card.highlights||{};
-     const exhibits=[];
-     if(soulmate)exhibits.push({title:'Token soulmate',token:soulmate,metric:'',source:wrap.walletLabel||'Wallet',color:th.ink});
-     if(bestCall)exhibits.push({title:'Best public call',token:bestCall.token,metric:num(bestCall.peak).toFixed(2)+'×',source:'Pump · historical peak'});
-     const activity=[integer(wrap.stats.tokens)+' TOKENS TRADED',longestHoldSeconds!=null?duration(longestHoldSeconds).toUpperCase()+' LONGEST HOLD':'FIRST TRADE · '+eventDate(wrap.stats.firstTradeAt).toUpperCase()];
-     content=recapPoster({stats,exhibits,activity,status:'Your trades on record.'});
-    }
-    break;
-   }
    default:content=head([card.title]);
   }
  }
@@ -363,8 +338,8 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
  if(card.kind==='special-edition'&&edition){
   const count=[['tradeCount','TRADE'],['closedPositionCount','CLOSED POSITION'],['openPositionCount','OPEN POSITION']]
    .filter(([key])=>v[key]!=null).map(([key,noun])=>`${integer(v[key])} ${noun}${Number(v[key])===1?'':'S'}`).join(' · ');
-  const hasResult=v.reportedPnl!=null;
-  const result=hasResult?money(v.reportedPnl,state.amounts,true):count;
+  const hasResult=v.reportedPnl!=null&&(state.amounts||hasNumber(v.returnRatio));
+  const result=hasResult?(state.amounts?money(v.reportedPnl,true,true):pct(v.returnRatio)):count||'ON RECORD';
   const dates=[...new Set([v.firstAt,v.lastAt].filter(Boolean).map(eventDate))].join(' – ');
   const trump=edition.id==='trump',paper=th===bone;
   const panoramic=['fartcoin','ansem','whitewhale'].includes(edition.id);
@@ -375,6 +350,7 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
   content=etching+posterHead(trump?['YOU','WERE','THERE.']:edition.headline,trump?190:154,trump?127:118,{width:trump?268:476})+rule(646,.65);
   const returnDate=(paper?[v.returnRatio!=null?pct(v.returnRatio)+' RETURN':'',v.resultAt?eventDate(v.resultAt):'']
    :[v.returnRatio!=null?'RETURN '+pct(v.returnRatio):'',v.resultAt?eventDate(v.resultAt):'']).filter(Boolean);
+  if(!state.amounts&&hasResult)returnDate.splice(0,returnDate.length,'FOMO RETURN',...(v.resultAt?[eventDate(v.resultAt)]:[]));
   if(paper){
    const height=54,size=34,maxWidth=202,stamp=stampWidth(card.token,size,maxWidth,height-12);
    const meta=(hasResult?returnDate:[count,card.token?.network]).filter(Boolean).join(' · ').toUpperCase();
@@ -416,9 +392,12 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
    });
   }
  }else if(['thesis','fomo-thesis','best-call'].includes(card.kind)){
-  const call=card.kind==='best-call',metric=call?num(v.peak).toFixed(2)+'×':money(v.reportedPnl,state.amounts,true);
+  const call=card.kind==='best-call';
+  const metric=call?num(v.peak).toFixed(2)+'×':state.amounts?money(v.reportedPnl,true,true):
+   hasNumber(v.returnRatio)?pct(v.returnRatio):Number(v.reportedPnl)>0?'GAIN':Number(v.reportedPnl)<0?'LOSS':'ON RECORD';
   const [entry,exit]=call?[v.price,v.peakPrice]:[v.entryPrice,v.exitPrice];
-  const words=`“${String(v.quote||'').trim()}”`.split(/\s+/),lines=[];let line='';
+  const quoteText=shareQuote(v.quote,state);
+  const words=(quoteText?`“${quoteText}”`:'On the record.').split(/\s+/),lines=[];let line='';
   for(const word of words){
    const next=line?line+' '+word:word;
    if(line&&fitted(next,35,198,'Serif',400)<35){lines.push(line);line=word}else line=next;
@@ -438,12 +417,15 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
    +(hasLogo?tokenLogo(card.token,52,625,37):'')
    +text(ticker,hasLogo?80:32,645,52,th.accent,{display:true,width:hasLogo?428:476})+rule(660,.45)
    +text(metric,32,742,96,call?th.gain:tone(v.reportedPnl),{display:true,condense:true,width:476})+rule(759,.45);
-  const basis=call?'FROM CALL TO HISTORICAL PEAK':'REALIZED P&L · FOMO';
-  if(v.returnRatio!=null){
+  const basis=call?'FROM CALL TO HISTORICAL PEAK':!state.amounts&&hasNumber(v.returnRatio)?'RETURN · FOMO':'REALIZED P&L · FOMO';
+  if(state.amounts&&v.returnRatio!=null){
    content+=text(pct(v.returnRatio),32,820,57,tone(v.reportedPnl),{display:true,width:325})
     +text(basis,508,811,15,th.ink,{...mono,anchor:'end',width:171})+rule(842,.45);
   }else content+=text(basis,32,808,16,th.ink,{...mono,width:476})+rule(832,.45);
-  if(entry!=null||exit!=null){
+  if(!state.amounts){
+   const end=call?v.peakAt:card.storyPosition?.closedAt;
+   if(end)content+=text((call?'PEAK · ':'CLOSED · ')+eventDate(end).toUpperCase(),32,879,17,th.ink,mono);
+  }else if(entry!=null||exit!=null){
    const [entryLabel,exitLabel]=call?['AT CALL','AT PEAK']:['AVG ENTRY','AVG EXIT'];
    const prices=[entry!=null?entryLabel+' '+price(entry,state.amounts):'',exit!=null?exitLabel+' '+price(exit,state.amounts):''];
    const priceTone=entry!=null&&exit!=null?(num(exit)>=num(entry)?th.gain:th.loss):th.ink;
@@ -469,7 +451,7 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
  }else if(card.kind==='ran-after'){
   content=engraving(art,252,72,278,340,{preserve:'xMaxYMax meet',clip:frame})
    +posterHead(cardHeadline('ran-after'),177,111,{width:240})+content;
- }else if(card.kind==='fomo-position'&&art){
+ }else if(card.kind==='fomo-position'&&art&&state.amounts){
   const loss=Number(v.reportedPnl)<0,panel=loss&&!edition?th.panel:th.bg;
   content=engraving(art,edition?316:268,edition?111:144,edition?217:262,edition?312:306,
    {preserve:'xMaxYMax meet',clip:stage(66,435)})
@@ -484,11 +466,11 @@ export function renderCard(card,wrap,state,{index=0,total=1,bookRecap=null}={}){
    +text(price(v.entryPrice,state.amounts),45,786,23,th.ink,{...mono,width:215})
    +text(price(v.exitPrice,state.amounts),493,786,23,th.ink,{...mono,anchor:'end',width:215}):'')
    +rule(809)+text([v.openedAt,v.closedAt].filter(Boolean).map(eventDate).join(' – '),45,847,16,th.ink,mono);
- }else if(art){
+ }else if(art&&card.kind!=='fomo-position'){
   // Reserve a separate engraving column and keep the original evidence layout intact.
   content=`<svg x="32" y="97" width="310" height="798" viewBox="32 97 476 798" preserveAspectRatio="xMinYMin meet">${content}</svg>`
    +engraving(art,350,273,158,362);
  }
  const badge=edition?`<rect x="365" y="27" width="143" height="25" fill="${th===bone?th.ink:'#240B0D'}" stroke="${th===bone?th.ink:'#FF5252'}"/>`+text('SPECIAL EDITION',436.5,44,12,th===bone?th.bg:'#F2EFE9',{...mono,anchor:'middle',width:132}):text(String(index+1).padStart(2,'0')+' / '+String(total).padStart(2,'0'),508,46,15,th.ink,{...mono,anchor:'end'});
- return `<svg xmlns="http://www.w3.org/2000/svg" class="story-card" viewBox="0 0 540 960" width="540" height="960" role="img" aria-labelledby="${id}-title ${id}-description"><title id="${id}-title">${esc(card.title)}</title><desc id="${id}-description">${esc(describeCard(card,wrap,state))}</desc><defs>${clips}</defs><rect width="540" height="960" fill="${th.bg}"/>${paperGrain(id+'-grain',540,960)}<rect x="12" y="12" width="516" height="936" fill="none" stroke="${th.ink}" stroke-opacity=".65"/>${text("TRENCHBOOK '26",32,47,23,th.ink,{display:true,width:150})}${text(who,258,45,14,th.ink,{...mono,anchor:'middle',width:155})}${badge}${rule(65,.52)}${content}${rule(907,.52)}${text(String(card.sourceLabel||'Solana').toUpperCase(),32,933,13,th.ink,{...mono,width:340})}${text(edition?.editionTag||'TRENCHBOOK',508,933,13,th.ink,{...mono,anchor:'end',width:130})}</svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" class="story-card" viewBox="0 0 540 960" width="540" height="960" role="img" aria-labelledby="${id}-title ${id}-description"><title id="${id}-title">${esc(card.title)}</title><desc id="${id}-description">${esc(state.amounts?describeCard(card,wrap,state):card.title)}</desc><defs>${clips}</defs><rect width="540" height="960" fill="${th.bg}"/>${paperGrain(id+'-grain',540,960)}<rect x="12" y="12" width="516" height="936" fill="none" stroke="${th.ink}" stroke-opacity=".65"/>${text("TRENCHBOOK '26",32,47,23,th.ink,{display:true,width:150})}${text(who,258,45,14,th.ink,{...mono,anchor:'middle',width:155})}${badge}${rule(65,.52)}${content}${rule(907,.52)}${text(String(card.sourceLabel||'Solana').toUpperCase(),32,933,13,th.ink,{...mono,width:340})}${text(edition?.editionTag||'TRENCHBOOK',508,933,13,th.ink,{...mono,anchor:'end',width:130})}</svg>`;
 }

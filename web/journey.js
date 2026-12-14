@@ -7,13 +7,12 @@ import {entryRoute} from './entry-route.js';
 const $=id=>document.getElementById(id);
 const screen=$('journey-screen');
 const active=job=>['queued','running','waiting-for-browser'].includes(job.status);
-const switchRow=(key,label,options)=>`<label class="journey-switch"><span>${label}</span><input type="checkbox" data-setting="${key}" ${options[key]?'checked':''}><span class="toggle-track" aria-hidden="true"></span></label>`;
 const icon=name=>`<img class="journey-glyph" src="/assets/icons/${name}.svg" alt="">`;
 const link=(to,label,primary=false)=>`<a href="${esc(to)}" data-route class="${primary?'journey-button':'journey-link'}">${label}</a>`;
 const stamp='<span class="edition-stamp">EDITION ’26</span>';
 const art=(name,extra='')=>`<img class="journey-art ${extra}" src="/assets/art/journey/${name}.png" alt="" aria-hidden="true">`;
 let account={},me=null,currentId=null,currentSample=false,routeVersion=0,pollTimer,saveChain=Promise.resolve(),lastPreferences;
-let shareType='video',autoPlay=false,loadVersion=0;
+let autoPlay=false,loadVersion=0;
 let lastRoutePath='';
 
 async function api(path,body){
@@ -39,8 +38,7 @@ function book(model,kind='cover',extra=''){
  const cards=model.id===reader.model?.id?reader.cards:model.defaultSelection.map(id=>model.cards.find(card=>card.id===id)).filter(Boolean);
  const card=cards.find(card=>card.kind===kind)||cards[0];
  const options=model.id===reader.model?.id?reader.options:{amounts:true,handle:true,timezone:model.period.timezone};
- const face=kind==='summary'?cards.find(row=>row.kind==='cover'):card;
- return `<div class="bound-book ${extra}" role="img" aria-label="${esc(options.handle===false?'Your':model.profile.handle+'’s')} ${kind==='summary'?'recap':'cover'}"><div class="bound-page">${renderCard(face,model,options,{index:cards.indexOf(card),total:cards.length,bookRecap:kind==='summary'?card:null})}</div><img class="bound-frame" src="/assets/art/journey/book-frame.png" alt=""></div>`;
+ return `<div class="bound-book ${extra}" role="img" aria-label="${esc(options.handle===false?'Your':model.profile.handle+'’s')} ${kind==='summary'?'recap':'cover'}"><div class="bound-page">${renderCard(card,model,options,{index:cards.indexOf(card),total:cards.length,chapters:cards})}</div><img class="bound-frame" src="/assets/art/journey/book-frame.png" alt=""></div>`;
 }
 function duration(){const seconds=Math.ceil(reader.cards.reduce((total,card)=>total+storyDuration(card.kind)/1000,0));return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`}
 function chapterCount(){return `${reader.cards.length} chapters · ${duration()}`}
@@ -148,7 +146,7 @@ async function library(version){
  if(latest)await loadEdition(latest.id);
  if(version!==routeVersion)return;
  const recent=videoRows[0],pending=jobs[0];
- present(`<section class="library-stage"><div class="library-top"><h1>MY<br>TRENCHBOOK.</h1>${link('/create','CREATE ANOTHER WRAP')}</div><p class="library-byline">${esc(latest?.profile.handle||person())} <em>Your editions, on record.</em></p>${latest?`<div class="library-feature"><img class="library-statue" src="/assets/art/core/oracle.png" alt=""><div class="library-edition">${stamp}<h2>YOUR 2026</h2><p class="mono-note">${reader.cards.length} CHAPTERS · ${esc(latest.period.label)}</p><div class="library-actions">${link('/watch/'+latest.id,icon('play')+'PLAY AGAIN',true)}${link('/share/'+latest.id,icon('share-network')+'SHARE')}</div></div><a class="library-book" href="/ready/${latest.id}" data-route aria-label="Open your latest edition">${book(reader.model)}</a></div>`:`<div class="library-feature"><div class="library-empty"><p class="serif-line">${active(pending)?'Your next edition is on its way.':'Your book needs another look.'}</p>${link('/creating/'+pending.id,active(pending)?'VIEW PROGRESS':'PICK UP YOUR STORY',true)}</div><div class="library-book">${art(active(pending)?'queued-book':'recovery-book')}</div></div>`}<div class="library-bottom">${recent?`<div class="library-downloads"><a href="/export/${recent.id}" data-route>${icon('film-strip')}<strong>YOUR 2026 VIDEO</strong><span>${recent.status==='complete'?'DOWNLOAD':['failed','interrupted'].includes(recent.status)?'TRY AGAIN':'IN THE MAKING'} ${icon(recent.status==='complete'?'download-simple':'arrow-right')}</span></a></div>`:''}<div class="library-tools">${pending?link('/creating/'+pending.id,active(pending)?'VIEW PROGRESS':'RESUME STORY'):''}<button id="open-archive" class="journey-link">ALL EDITIONS & DOWNLOADS</button></div></div></section>`,'library');
+ present(`<section class="library-stage"><div class="library-top"><h1>MY<br>TRENCHBOOK.</h1>${link('/create','CREATE ANOTHER WRAP')}</div><p class="library-byline">${esc(latest?.profile.handle||person())} <em>Your editions, on record.</em></p>${latest?`<div class="library-feature"><img class="library-statue" src="/assets/art/core/oracle.png" alt=""><div class="library-edition">${stamp}<h2>YOUR 2026</h2><p class="mono-note">${reader.cards.length} CHAPTERS · ${esc(latest.period.label)}</p><div class="library-actions">${link('/watch/'+latest.id,icon('play')+'PLAY AGAIN',true)}${link('/watch/'+latest.id+'#summary','VIEW RECAP')}</div></div><a class="library-book" href="/ready/${latest.id}" data-route aria-label="Open your latest edition">${book(reader.model)}</a></div>`:`<div class="library-feature"><div class="library-empty"><p class="serif-line">${active(pending)?'Your next edition is on its way.':'Your book needs another look.'}</p>${link('/creating/'+pending.id,active(pending)?'VIEW PROGRESS':'PICK UP YOUR STORY',true)}</div><div class="library-book">${art(active(pending)?'queued-book':'recovery-book')}</div></div>`}<div class="library-bottom">${recent?`<div class="library-downloads"><a href="/export/${recent.id}" data-route>${icon('film-strip')}<strong>YOUR 2026 VIDEO</strong><span>${recent.status==='complete'?'DOWNLOAD':['failed','interrupted'].includes(recent.status)?'TRY AGAIN':'IN THE MAKING'} ${icon(recent.status==='complete'?'download-simple':'arrow-right')}</span></a></div>`:''}<div class="library-tools">${pending?link('/creating/'+pending.id,active(pending)?'VIEW PROGRESS':'RESUME STORY'):''}<button id="open-archive" class="journey-link">ALL EDITIONS & DOWNLOADS</button></div></div></section>`,'library');
  $('open-archive').addEventListener('click',openArchive);
  if(jobs.some(active)||me.exports.some(job=>!['complete','failed','interrupted'].includes(job.status)))schedule(()=>route(),4500);
 }
@@ -161,24 +159,11 @@ function openArchive(){
 }
 function watch(play=false){
  screen.innerHTML='';$('journey-shell').hidden=true;$('watch-navigation').hidden=false;
- document.body.classList.add('journey-watching');reader.show();
- $('menu-share').href='/share/'+currentId;
+ const index=reader.cards.findIndex(card=>card.id===location.hash.slice(1));
+ document.body.classList.add('journey-watching');
+ reader.show(index>=0?index:0);
  $('menu-motion').textContent=reader.options.motion?'Pause animations':'Play animations';
- if(play)reader.play();
-}
-function finale(){
- present(`<section class="finale-stage">${stamp}<h1>YOUR YEAR.<br>ON RECORD.</h1><p class="serif-line">${reader.options.handle?'The full story of '+esc(reader.model.profile.handle)+'’s 2026 onchain trading.':'Your 2026 onchain trading story.'}</p>${book(reader.model,'summary')}<p class="completion-rule">${String(reader.cards.length).padStart(2,'0')} / ${String(reader.cards.length).padStart(2,'0')} · STORY COMPLETE</p>${link('/share/'+currentId,'SHARE MY YEAR',true)}<div class="finale-links">${link('/watch/'+currentId,'REPLAY')}${link('/my','MY TRENCHBOOK')}</div></section>`,'finale');
-}
-function share(){
- const model=reader.model,options=reader.options;
- const preview=shareType==='x'?`<div class="x-preview">${reader.summary()}</div>`:shareType==='moment'?`<div class="moment-preview">${reader.preview(reader.cards[reader.index],reader.index)}</div>`:book(model,'summary');
- present(`<section class="share-stage"><h1 class="share-heading">${link('/finale/'+currentId,icon('arrow-left')+'<span class="sr-only">Back to my story</span>')}SHARE YOUR YEAR</h1><div class="share-layout"><div class="share-preview">${preview}</div><div class="share-settings"><div class="share-tabs" role="tablist" aria-label="Share format">${[['video','play','VIDEO'],['x','arrow-square-out','X SUMMARY'],['moment','stack','ONE MOMENT']].map(([value,glyph,label])=>`<button role="tab" aria-selected="${shareType===value}" data-format="${value}" class="${shareType===value?'selected':''}">${icon(glyph)}<span>${label}</span></button>`).join('')}</div><div class="share-switches">${[['amounts','SHOW DOLLAR AMOUNTS'],['handle','SHOW MY HANDLE']].map(([key,label])=>switchRow(key,label,options)).join('')}</div>${shareType==='moment'?`<label class="moment-picker">CHOOSE A MOMENT<select id="share-moment">${reader.cards.map((card,index)=>`<option value="${index}" ${reader.index===index?'selected':''}>${index+1}. ${esc(card.title)}</option>`).join('')}</select></label>`:''}<p class="share-duration serif-line">${shareType==='video'?`${chapterCount()} · ${options.music?'With music':'Without music'}`:shareType==='x'?'Your year in one frame · 1600 × 900':'One chapter, on record · 1080 × 1920'}</p><p id="share-error" class="flow-error" role="alert" hidden></p><button id="create-export" class="journey-button">${shareType==='video'?'CREATE VIDEO':shareType==='x'?'CREATE X SUMMARY':'CREATE MOMENT'}</button><button id="share-edit" class="journey-link">EDIT MOMENTS</button>${shareType==='video'?'<button id="share-playback" class="journey-link playback-options">MUSIC & MOTION</button>':''}<p id="preferences-status" class="preference-status" role="status"></p></div></div></section>`,'sharing');
- screen.querySelectorAll('[data-format]').forEach(button=>button.addEventListener('click',()=>{shareType=button.dataset.format;share()}));
- screen.querySelectorAll('[data-setting]').forEach(input=>input.addEventListener('change',()=>{reader.setOptions({[input.dataset.setting]:input.checked});share()}));
- $('share-moment')?.addEventListener('change',event=>{reader.go(Number(event.target.value));reader.hide();share()});
- $('share-edit').addEventListener('click',reader.openMoments);
- $('share-playback')?.addEventListener('click',()=>{const options=reader.options;$('playback-dialog-content').innerHTML=switchRow('music','INCLUDE MUSIC',options)+switchRow('motion','ANIMATE CARDS',options);$('playback-dialog').showModal()});
- $('create-export').addEventListener('click',createExport);
+ if(play&&reader.index!==reader.cards.length-1)reader.play();
 }
 async function persistPreferences(){
  if(!reader.model||currentSample)return;
@@ -186,27 +171,29 @@ async function persistPreferences(){
  if(key===lastPreferences)return;
  const save=saveChain.catch(()=>{}).then(()=>api('/api/me/wraps/'+encodeURIComponent(id)+'/preferences',settings));
  saveChain=save;
- try{await save;if(currentId===id){lastPreferences=key;const status=$('preferences-status');if(status)status.textContent='Your sharing choices are saved.'}}
- catch(error){if(currentId===id){const status=$('preferences-status');if(status){status.classList.add('flow-error');status.textContent='Your choices couldn’t save. Retry before exporting.'}}throw error}
+ await save;
+ if(currentId===id)lastPreferences=key;
 }
-async function createExport(){
- const button=$('create-export');button.disabled=true;button.textContent='GETTING IT READY…';$('share-error').hidden=true;
+async function saveVideo(){
+ const button=$('save-video'),version=routeVersion;
+ if(button.disabled||!reader.model||reader.cards[reader.index]?.kind!=='summary')return;
+ reader.pause();button.disabled=true;
  try{
+  if(reader.cards.reduce((sum,card)=>sum+storyDuration(card.kind),0)>300000)throw Error('Choose fewer moments for a video under five minutes.');
+  const snapshot=reader.snapshot;
   await persistPreferences();await saveChain;
-  if(shareType==='video'){
-   if(reader.cards.reduce((sum,card)=>sum+storyDuration(card.kind),0)>300000)throw Error('Choose fewer moments for a video under five minutes.');
-   const job=await api('/api/me/exports',reader.snapshot);navigate('/export/'+job.id);
-  }else{
-   navigate('/export/image?wrap='+encodeURIComponent(currentId)+'&format='+shareType+'&card='+encodeURIComponent(reader.cards[reader.index].id));
-  }
- }catch(error){if($('share-error')){$('share-error').textContent=error.message;$('share-error').hidden=false;button.disabled=false;button.textContent=shareType==='video'?'CREATE VIDEO':'TRY AGAIN'}}
+  if(version!==routeVersion)return;
+  const job=await api('/api/me/exports',snapshot);
+  if(version===routeVersion)navigate('/export/'+job.id);
+ }catch(error){if(version===routeVersion)reader.toast(error.message||'Video couldn’t start. Try again.')}
+ finally{button.disabled=false}
 }
 let mediaUrl=null,mediaPoster=null,mediaJob=null;
 function clearMedia(){if(mediaUrl)URL.revokeObjectURL(mediaUrl);if(mediaPoster)URL.revokeObjectURL(mediaPoster);mediaUrl=null;mediaPoster=null;mediaJob=null}
 async function authorizedMedia(path){const response=await authFetch(path);if(!response.ok)throw Error('The download couldn’t load. Please retry.');return URL.createObjectURL(await response.blob())}
-function exportCaption(options=reader.options){if(shareType==='moment')return reader.caption();return `${options.handle?reader.model.profile.handle+' · ':''}My 2026, on record. #Trenchbook`}
-function readyToShare({url,filename,video=false,poster='',options=reader.options}){
- present(`<section class="export-stage"><div class="export-heading">${stamp}<h1>READY<br>TO SHARE.</h1><p class="serif-line">Your year, ready for the timeline.</p></div><div class="export-layout"><div class="export-preview ${video?'':'image-export-preview'}">${video?`<div class="bound-book"><div class="bound-page"><video id="finished-video" controls playsinline preload="metadata" src="${esc(url)}" ${poster?`poster="${esc(poster)}"`:''} aria-label="Your full wrap video"></video><button id="preview-play" class="preview-play" aria-label="Play exported video">${icon('play')}</button></div><img class="bound-frame" src="/assets/art/journey/book-frame.png" alt=""></div>`:`<img src="${esc(url)}" alt="Your exported ${shareType==='x'?'X summary':'moment'}">`}</div><div class="export-actions">${video?`<p class="export-saved serif-line">${icon('check')}Your video is saved in My Trenchbook.</p>`:''}<p class="mono-note">${video?'1080 × 1920 · MP4 · '+(options.music?'WITH MUSIC':'WITHOUT MUSIC'):shareType==='x'?'1600 × 900 · PNG':'1080 × 1920 · PNG'}</p><a class="journey-button" href="${esc(url)}" download="${esc(filename)}">${icon('download-simple')}DOWNLOAD ${video?'VIDEO':'IMAGE'}</a><button id="export-copy" class="journey-link">${icon('copy')}COPY CAPTION</button><label class="caption-label sr-only" for="export-caption">A caption to go with it</label><textarea id="export-caption" readonly rows="2">${esc(exportCaption(options))}</textarea><div class="export-links">${link('/my','MY TRENCHBOOK')}${link('/share/'+currentId,'CHANGE OPTIONS')}</div></div></div></section>`,'export-ready');
+function exportCaption(options=reader.options){return `${options.handle?reader.model.profile.handle+' · ':''}My 2026, on record. #Trenchbook`}
+function readyToShare({url,filename,poster='',options=reader.options}){
+ present(`<section class="export-stage"><div class="export-heading">${stamp}<h1>READY<br>TO SHARE.</h1><p class="serif-line">Your year, ready for the timeline.</p></div><div class="export-layout"><div class="export-preview"><div class="bound-book"><div class="bound-page"><video id="finished-video" controls playsinline preload="metadata" src="${esc(url)}" ${poster?`poster="${esc(poster)}"`:''} aria-label="Your full wrap video"></video><button id="preview-play" class="preview-play" aria-label="Play exported video">${icon('play')}</button></div><img class="bound-frame" src="/assets/art/journey/book-frame.png" alt=""></div></div><div class="export-actions"><p class="export-saved serif-line">${icon('check')}Your video is saved in My Trenchbook.</p><p class="mono-note">${'1080 × 1920 · MP4 · '+(options.music?'WITH MUSIC':'WITHOUT MUSIC')+(options.amounts?' · INCLUDES DOLLAR AMOUNTS':'')}</p><a class="journey-button" href="${esc(url)}" download="${esc(filename)}">${icon('download-simple')}DOWNLOAD VIDEO</a><button id="export-copy" class="journey-link">${icon('copy')}COPY CAPTION</button><label class="caption-label sr-only" for="export-caption">A caption to go with it</label><textarea id="export-caption" readonly rows="2">${esc(exportCaption(options))}</textarea><div class="export-links">${link('/my','MY TRENCHBOOK')}${link('/watch/'+currentId+'#summary','VIEW RECAP')}</div></div></div></section>`,'export-ready');
  const videoElement=$('finished-video'),playButton=$('preview-play');
  if(videoElement&&playButton){playButton.addEventListener('click',()=>void videoElement.play().catch(()=>reader.toast('Press play on the video to try again.')));videoElement.addEventListener('play',()=>{playButton.hidden=true});videoElement.addEventListener('pause',()=>{playButton.hidden=false})}
  $('export-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('export-caption').value);reader.toast('Caption copied')}catch{$('export-caption').focus();$('export-caption').select();reader.toast('Select and copy your caption')}});
@@ -217,10 +204,10 @@ async function exportView(job,version){
  if(job.status==='complete'){
   if(mediaJob!==job.id){clearMedia();[mediaUrl,mediaPoster]=await Promise.all([authorizedMedia(job.videoUrl),authorizedMedia(job.posterUrl).catch(()=>null)]);mediaJob=job.id}
   if(version!==routeVersion)return;
-  shareType='video';readyToShare({url:mediaUrl,filename:job.filename,video:true,poster:mediaPoster||'',options:job.options});return;
+  readyToShare({url:mediaUrl,filename:job.filename,poster:mediaPoster||'',options:job.options});return;
  }
  if(['failed','interrupted'].includes(job.status)){
-  present(`<section class="journey-hero recovery-hero"><div class="hero-copy">${stamp}<h1>LET’S GIVE IT<br>ANOTHER TAKE.</h1><p class="serif-line">The video didn’t finish. Your story and sharing choices are saved.</p><div class="hero-actions">${link('/share/'+currentId,'TRY THE EXPORT AGAIN',true)}${link('/my','MY TRENCHBOOK')}</div></div><div class="hero-visual">${art('recovery-book')}</div></section>`,'recovery');return;
+  present(`<section class="journey-hero recovery-hero"><div class="hero-copy">${stamp}<h1>LET’S GIVE IT<br>ANOTHER TAKE.</h1><p class="serif-line">The video didn’t finish. You can save it again from your recap.</p><div class="hero-actions">${link('/watch/'+currentId+'#summary','BACK TO MY RECAP',true)}${link('/my','MY TRENCHBOOK')}</div></div><div class="hero-visual">${art('recovery-book')}</div></section>`,'recovery');return;
  }
  const names={queued:'Your video is in line.',preparing:'Preparing your cards.',rendering:'Animating your story.',soundtrack:'Adding your soundtrack.'};
  present(`<section class="journey-hero progress-hero"><div class="hero-copy">${stamp}<h1>YOUR YEAR.<br>IN THE MAKING.</h1><p class="serif-line">${names[job.phase]||'Getting your video ready.'}</p><div class="progress-reading"><progress max="100" value="${job.progress||0}" aria-label="Video progress"></progress><span>${job.progress||0}%</span></div><p class="mono-note">THE SAME CHAPTERS. THE SAME MUSIC. READY TO GO.</p><div class="hero-actions">${link('/my','BACK TO MY TRENCHBOOK',true)}</div><p class="serif-line small">Your export will be waiting here.</p></div><div class="hero-visual">${book(reader.model,'summary')}</div></section>`,'exporting');
@@ -246,13 +233,11 @@ async function route(){
    const job=await api('/api/me/jobs/'+encodeURIComponent(id));if(version!==routeVersion)return;showJob(job);
    if(active(job))schedule(()=>route(),1800);return;
   }
+  if(page!=='export')clearMedia();
   if(page==='export'){
    if(id==='image'){
-    const query=new URL(location.href).searchParams,wrap=query.get('wrap');shareType=query.get('format')==='x'?'x':'moment';
-    await loadEdition(wrap,!wrap?.startsWith('book-'));if(version!==routeVersion)return;
-    const card=query.get('card');if(card){const index=reader.cards.findIndex(row=>row.id===card);if(index<0)throw Error('This moment is no longer selected.');reader.go(index);reader.hide()}
-    loading();const result=await reader.createImage(shareType==='x');if(version!==routeVersion)return;
-    clearMedia();mediaUrl=URL.createObjectURL(result.blob);readyToShare({url:mediaUrl,filename:result.filename});
+    const wrap=new URL(location.href).searchParams.get('wrap');
+    navigate(wrap?'/watch/'+encodeURIComponent(wrap)+'#summary':'/my',{replace:true});
    }else await exportView(await api('/api/me/exports/'+encodeURIComponent(id)),version);
    return;
   }
@@ -261,8 +246,7 @@ async function route(){
    await loadEdition(id,isSample);if(version!==routeVersion)return;
    if(page==='watch'||page==='sample'){watch(play);return}
    if(page==='ready'){ready();return}
-   if(page==='finale'){finale();return}
-   if(page==='share'){const mode=new URL(location.href).searchParams.get('format');if(['moment','video','x'].includes(mode))shareType=mode;share();return}
+   navigate('/watch/'+id+'#summary',{replace:true});return;
   }
   navigate('/my',{replace:true});
  }catch(error){if(version!==routeVersion)return;if(error.status===404){present(`<section class="route-error">${stamp}<h1>THIS EDITION<br>ISN’T HERE.</h1><p class="serif-line">It may belong to another account, or the link may be incomplete.</p>${link('/my','MY TRENCHBOOK',true)}</section>`)}else connectionError(location.pathname)}
@@ -273,21 +257,20 @@ document.addEventListener('click',event=>{
  const anchor=event.target.closest('a[data-route]');
  if(!anchor||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
  event.preventDefault();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
- const path=anchor.getAttribute('href');navigate(path,{play:path.startsWith('/watch/')});
+ const path=anchor.getAttribute('href');navigate(path,{play:path.startsWith('/watch/')&&!path.includes('#summary')});
 });
 window.addEventListener('popstate',()=>void route());
-$('watch-back').addEventListener('click',()=>navigate('/my'));
-$('watch-share').addEventListener('click',()=>navigate('/share/'+currentId+'?format=moment'));
+$('watch-back').addEventListener('click',()=>{
+ if(reader.cards[reader.index]?.kind==='summary')reader.go(reader.index-1);
+ else navigate('/my');
+});
+$('save-video').addEventListener('click',saveVideo);
 $('watch-receipt').addEventListener('click',()=>reader.receipt());
 $('watch-more').addEventListener('click',()=>{reader.pause();$('story-menu').showModal()});
 $('menu-moments').addEventListener('click',()=>{$('story-menu').close();reader.openMoments()});
 $('menu-about').addEventListener('click',()=>{$('story-menu').close();reader.receipt(true)});
 $('menu-motion').addEventListener('click',()=>{reader.setOptions({motion:!reader.options.motion});$('story-menu').close();watch()});
-document.addEventListener('story-complete',()=>navigate('/finale/'+currentId));
-document.addEventListener('story-preferences',()=>{void persistPreferences().catch(()=>reader.toast('Your sharing choices couldn’t save. Please retry.'));if(location.pathname.startsWith('/share/'))share()});
-$('playback-dialog-content').addEventListener('change',event=>{const key=event.target.dataset.setting;if(key)reader.setOptions({[key]:event.target.checked})});
-$('playback-done').addEventListener('click',()=>$('playback-dialog').close());
-$('playback-dialog').addEventListener('close',()=>$('share-playback')?.focus({preventScroll:true}));
+document.addEventListener('story-preferences',()=>{void persistPreferences().catch(()=>reader.toast('Your changes couldn’t save. Please retry.'))});
 $('library-dialog').addEventListener('close',()=>$('open-archive')?.focus({preventScroll:true}));
 $('journey-account').append($('account-controls'));
 $('journey-date').textContent=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(new Date()).toUpperCase();

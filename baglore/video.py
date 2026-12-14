@@ -82,7 +82,7 @@ class VideoExports:
 
     def _revision(self):
         files=['web/cards.js','web/card-copy.js','web/fomo-cards.js','web/motion.js','web/music.js',
-               'web/recap.js','web/video-plan.js','web/render-video.html','web/render-video.js',
+               'web/recap.js','web/finale.js','web/video-plan.js','web/render-video.html','web/render-video.js',
                'scripts/render_wrap_video.mjs','baglore/video.py','package-lock.json','web/assets/music/baglore-groove/manifest.json']
         files+=['web/assets/fonts/BarlowCondensed-ExtraBold.ttf','web/assets/fonts/DM-Sans.ttf',
                 'web/assets/fonts/IBMPlexMono-Medium.ttf','web/assets/fonts/InstrumentSerif-Italic.ttf']
@@ -103,6 +103,8 @@ class VideoExports:
         except (KeyError,OSError):
             raise ValueError('The wrap is unavailable.') from None
         model=validate_options(options,model)
+        # Even an older client with saved dollar settings gets a shareable video.
+        options={**options,'amounts':False}
         signature=hashlib.sha256(json.dumps({'options':options,'owner':owner,'source':snapshot_id(model),'renderer':self._revision()},sort_keys=True).encode()).hexdigest()
         with self.lock:
             for job in self.jobs.values():

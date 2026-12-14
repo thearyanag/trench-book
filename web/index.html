@@ -80,8 +80,8 @@
         </div>
       </div>
       <footer class="auth-footer">
-        <span>9:16 STORY POSTERS</span>
-        <span>16:9 X SUMMARY CARD</span>
+        <span>YOUR YEAR IN THE TRENCHES</span>
+        <span>ONE SHAREABLE RECAP</span>
         <span>16 SPECIAL EDITIONS · FULL-WRAP MP4</span>
       </footer>
     </div>
@@ -106,37 +106,25 @@
       <p id="card-announcement" class="sr-only" aria-live="polite"></p>
       <div class="player-controls"><button id="previous" class="icon-button nav-button" aria-label="Previous card"><span data-icon="left"></span></button><button id="play" class="play-button" aria-label="Play story"><span class="state-symbol" aria-hidden="true"><span class="state-icon icon-play" data-icon="play"></span><span class="state-icon icon-pause" data-icon="pause"></span></span><span id="play-label">Play story</span></button><button id="next" class="icon-button nav-button" aria-label="Next card"><span data-icon="right"></span></button></div>
       <p class="player-hint"><span class="desktop-hint">Use <kbd>←</kbd> <kbd>→</kbd> to explore</span><span class="mobile-hint">Swipe to turn the page</span><span class="hint-dot">·</span></p>
-      <div class="watch-actions"><button id="watch-share" class="journey-button">SHARE THIS MOMENT</button><button id="watch-receipt" class="journey-link">SEE RECEIPT</button></div>
-      <div class="mobile-share" id="mobile-share" hidden><button id="mobile-receipt" class="icon-button" aria-label="See the receipt"><span data-icon="receipt"></span></button><button id="mobile-save" class="button primary"><span data-icon="download"></span><span>Save card</span></button><button id="mobile-video" class="icon-button" aria-label="Save full wrap video"><span data-icon="video"></span></button><button id="mobile-options" class="icon-button" aria-label="Sharing options"><span data-icon="sliders"></span></button></div>
-    </section>
-
-    <aside class="share-panel" aria-label="Card sharing">
-      <div class="share-intro"><span class="section-label">On this card</span><h2 id="current-title"></h2><p id="current-description"></p></div>
-      <div class="sharing-controls">
-        <label class="switch-row"><span>Show dollar amounts</span><input id="show-amounts" type="checkbox" checked><span class="switch-track" aria-hidden="true"></span></label>
-        <label class="switch-row"><span>Show handle</span><input id="show-handle" type="checkbox" checked><span class="switch-track" aria-hidden="true"></span></label>
-        <label id="timezone-row" class="timezone-row" hidden>Chart timezone<select id="timezone-select"><option value="Asia/Kolkata">India · IST</option><option value="UTC">UTC</option><option value="America/New_York">New York</option><option value="Europe/London">London</option></select></label>
+      <div class="watch-actions">
+        <button id="watch-receipt" class="journey-link">SEE RECEIPT</button>
+        <div id="recap-actions" hidden>
+          <button id="share-year" class="journey-button" disabled><img src="/assets/icons/share-network.svg" alt="">SHARE MY YEAR</button>
+          <div class="recap-links">
+            <button id="replay"><img src="/assets/icons/arrow-clockwise.svg" alt="">REPLAY</button>
+            <button id="save-video"><img src="/assets/icons/film-strip.svg" alt="">SAVE FULL VIDEO</button>
+          </div>
+        </div>
       </div>
-      <button id="save-card" class="button primary save-button"><span data-icon="download"></span><span>Save card</span></button>
-      <div class="export-note">1080 × 1920 PNG<span>Ready for your story</span></div>
-<button id="save-x" class="button secondary x-export"><span data-icon="download"></span><span>Save X card (16:9)</span></button>      <button id="export-video" class="button secondary video-export-button"><span data-icon="video"></span>Save full wrap</button>
-      <div class="caption-block"><div><label for="caption">A caption to go with it</label><button id="copy-caption" class="icon-button" aria-label="Copy caption"><span data-icon="copy"></span></button></div><textarea id="caption" rows="5" readonly aria-label="Card caption"></textarea></div>
-      <button id="view-receipt" class="receipt-button"><span data-icon="receipt"></span>See the receipt<span data-icon="diagonal"></span></button>
-      <p class="share-footnote">Your story. Your call on what to share.</p>
-    </aside>
+    </section>
   </main>
 
-  <section id="overview" class="overview" hidden><div class="overview-heading"><div><h1>Every receipt.<br>Every bluff.</h1><p id="overview-edition-count" class="edition-count" hidden></p></div><div><p id="overview-period"></p><button id="overview-choose" class="button secondary"><span data-icon="sliders"></span>Choose moments</button><button id="overview-x" class="button secondary x-export"><span data-icon="download"></span><span>Save X card (16:9)</span></button><button id="overview-video" class="button secondary video-overview-button"><span data-icon="video"></span>Save full wrap</button></div></div><div id="overview-grid" class="overview-grid"></div></section>
-
-  <dialog id="video-dialog" class="modal video-modal"><div class="modal-top"><div><span class="section-label">Made to be shared</span><h2>Your whole story.<br>Ready to go.</h2></div><button class="icon-button close-dialog" aria-label="Close video export"><span data-icon="close"></span></button></div><p id="video-details" class="video-details"></p><p id="video-privacy" class="video-privacy"></p><div id="video-options" class="sharing-controls"><label class="switch-row"><span>Include music</span><input id="video-music" type="checkbox" checked><span class="switch-track" aria-hidden="true"></span></label><label class="switch-row"><span>Animate cards</span><input id="video-motion" type="checkbox" checked><span class="switch-track" aria-hidden="true"></span></label></div><p id="video-state" role="status" aria-live="polite"></p><progress id="video-progress" max="100" value="0" aria-label="Video export progress" hidden></progress><video id="video-preview" controls playsinline preload="metadata" aria-label="Your exported wrap video" hidden></video><button id="video-create" class="button primary">Create video<span data-icon="video"></span></button><a id="video-download" class="button primary" href="#" download hidden><span data-icon="download"></span>Save video</a><button id="video-another" class="text-button" hidden>Change export options</button></dialog>
-
+  <section id="overview" class="overview" hidden><div class="overview-heading"><div><h1>Every receipt.<br>Every bluff.</h1><p id="overview-edition-count" class="edition-count" hidden></p></div><div><p id="overview-period"></p><button id="overview-choose" class="button secondary"><span data-icon="sliders"></span>Choose moments</button></div></div><div id="overview-grid" class="overview-grid"></div></section>
 
   <dialog id="moments-dialog" class="modal moments-modal"><div class="modal-top"><div><span class="section-label">Edit your deck</span><h2>Choose moments.</h2><p>Choose the moments you want in your story.</p></div><button class="icon-button close-dialog" aria-label="Close moment selection"><span data-icon="close"></span></button></div><div id="moments-grid" class="moments-grid"></div><div class="modal-bottom"><span id="selected-count"></span><button id="apply-moments" class="button primary">Back to my story<span data-icon="right"></span></button></div></dialog>
   <dialog id="receipt-dialog" class="modal receipt-modal"><div class="modal-top"><div><span class="section-label">Source record</span><h2 id="receipt-title">The receipt.</h2></div><button class="icon-button close-dialog" aria-label="Close receipt"><span data-icon="close"></span></button></div><div id="receipt-content" class="receipt-content"></div></dialog>
-  <dialog id="sharing-dialog" class="modal sharing-modal"><div class="modal-top"><h2>Your sharing options.</h2><button class="icon-button close-dialog" aria-label="Close sharing options"><span data-icon="close"></span></button></div><div id="mobile-sharing-content"></div></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <dialog id="story-menu" class="modal journey-menu"><div class="modal-top"><h2>Your story.</h2><button class="icon-button close-dialog" aria-label="Close story options"><span data-icon="close"></span></button></div><button id="menu-moments" class="button secondary">Choose moments</button><button id="menu-about" class="button secondary">About this wrap</button><a id="menu-share" class="button primary" href="#" data-route>Share my year</a><button id="menu-motion" class="button secondary">Pause animations</button></dialog>
+  <dialog id="story-menu" class="modal journey-menu"><div class="modal-top"><h2>Your story.</h2><button class="icon-button close-dialog" aria-label="Close story options"><span data-icon="close"></span></button></div><button id="menu-moments" class="button secondary">Choose moments</button><button id="menu-about" class="button secondary">About this wrap</button><button id="menu-motion" class="button secondary">Pause animations</button></dialog>
   <dialog id="library-dialog" class="modal library-modal" aria-labelledby="library-dialog-title"><div class="modal-top"><div><span class="section-label">Your editions, on record</span><h2 id="library-dialog-title">Your archive.</h2></div><button class="icon-button close-dialog" aria-label="Close archive"><span data-icon="close"></span></button></div><div id="library-archive-content"></div></dialog>
-  <dialog id="playback-dialog" class="modal playback-modal" aria-labelledby="playback-dialog-title"><div class="modal-top"><h2 id="playback-dialog-title">Music & motion.</h2><button class="icon-button close-dialog" aria-label="Close playback options"><span data-icon="close"></span></button></div><div id="playback-dialog-content"></div><button id="playback-done" class="button primary">Done</button></dialog>
 </body>
 </html>

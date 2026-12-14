@@ -1,3 +1,5 @@
+import {hasNumber} from './finale.js';
+
 // Fomo-native position stories share the existing card typography and motion primitives.
 export function describeFomoCard(card,wrap,state,money){
  const v=card.values,who=state.handle?wrap.profile.handle:'This trader';
@@ -17,7 +19,7 @@ export function describeFomoCard(card,wrap,state,money){
 
 export function fomoContent(card,wrap,state,h){
  const {text,head,posterHead,ledgerHead,label,rule,note,tokenLogo,tokenPill,profileAvatar,money,price,pct,date,th,
-  mono,integer,panel,dividers,statsPanel,mutualDirectory,repeatLedger,recapPoster}=h,v=card.values;
+  mono,integer,panel,dividers,statsPanel,mutualDirectory,repeatLedger}=h,v=card.values;
  const day=s=>date(s,{timeZone:wrap.period.timezone});
  const own={handle:wrap.profile.handle.slice(1),avatarUrl:state.handle?wrap.profile.avatarUrl:null};
  const owner=(cx,cy,size)=>profileAvatar(state.handle?own:{handle:'?',avatarUrl:null},cx,cy,size);
@@ -29,14 +31,14 @@ export function fomoContent(card,wrap,state,h){
    out=posterHead(card.outcome==='loss'?['THE','TUITION.']:['THE','WINNERS.'],188,126,{leading:.86})
     +`<rect x="32" y="364" width="476" height="${height}" fill="#F2EFE9" stroke="${th.tableInk}" stroke-width="1.5"/>`
     +`<path d="M84 364V${bottom}M292 364V${bottom}" stroke="${th.tableInk}" stroke-opacity=".68"/>`
-    +text('TOKEN',100,392,15,th.tableInk,mono)+text('REALIZED P&L',494,392,15,th.tableInk,{...mono,anchor:'end',width:186});
+    +text('TOKEN',100,392,15,th.tableInk,mono)+text(state.amounts?'REALIZED P&L':'FOMO RETURN',494,392,15,th.tableInk,{...mono,anchor:'end',width:186});
    card.positions.forEach((p,i)=>{
     const y=408+i*72;
     out+=`<g data-motion="row" data-order="${i}"><path d="M32 ${y}H508" stroke="${th.tableInk}" stroke-opacity=".55"/>`
      +text(String(i+1).padStart(2,'0'),58,y+43,21,th.tableInk,{...mono,anchor:'middle',width:43})
      +(p.token.logoUrl?tokenLogo(p.token,110,y+36,33):'')
      +text(p.token.label,p.token.logoUrl?134:100,y+45,30,th.tableInk,{display:true,width:p.token.logoUrl?145:179})
-     +text(money(p.reportedPnl,state.amounts,true),494,y+44,25,tone(p.reportedPnl),{...mono,anchor:'end',width:189})+'</g>';
+     +text(state.amounts?money(p.reportedPnl,true,true):hasNumber(p.returnRatio)?pct(p.returnRatio):'—',494,y+44,25,tone(p.reportedPnl),{...mono,anchor:'end',width:189})+'</g>';
    });
    if(card.outcome==='loss')out+=`<rect x="32" y="796" width="476" height="78" fill="${th.ink}"/>`+text(card.factualCopy?'ON RECORD.':'PAID IN FULL.',270,857,64,'#F2EFE9',{display:true,condense:true,anchor:'middle',width:440});
    break;
@@ -44,6 +46,16 @@ export function fomoContent(card,wrap,state,h){
   case'fomo-position':
    out=head(Number(v.reportedPnl)<0?['PAID THE','TUITION.']:['THIS ONE','PRINTED.'],205,68)+tokenPill(card.token,32,355,228);
    if(th.bg==='#E52E2A')out+=`<rect x="22" y="416" width="496" height="470" fill="${th.panel}" stroke="${th.ink}"/>`;
+   if(!state.amounts){
+    const value=hasNumber(v.returnRatio)?pct(v.returnRatio):Number(v.reportedPnl)>0?'GAIN':Number(v.reportedPnl)<0?'LOSS':'ON RECORD';
+    out+=text(value,46,550,100,tone(v.reportedPnl),{display:true,width:445})
+     +label(hasNumber(v.returnRatio)?'RETURN · FOMO':'REALIZED RESULT · FOMO',47,588)
+     +rule(640)+label('OPENED',47,687)+label('CLOSED',493,687,'end')
+     +text(day(v.openedAt),46,759,58,th.ink,{display:true,width:207})
+     +text(day(v.closedAt),494,759,58,th.ink,{display:true,anchor:'end',width:207})
+     +rule(804)+label(card.token.network||'FOMO',47,851);
+    break;
+   }
    out+=text(money(v.reportedPnl,state.amounts,true),32,516,84,tone(v.reportedPnl),{display:true,width:460})+label('Realized P&L · Fomo',34,566);
    if(v.returnRatio!=null)out+=text(pct(v.returnRatio),32,657,72,tone(v.returnRatio),{display:true,width:255})+label('on Fomo’s cost basis',34,690);
    if(v.basis!=null)out+=label('Fomo cost basis',316,617)+text(money(v.basis,state.amounts),316,655,27,th.ink,{weight:650,width:192});
@@ -95,13 +107,7 @@ export function fomoContent(card,wrap,state,h){
     +statsPanel(audience,688,143,270,72)+note(['Your audience on '+day(v.observedAt)+'.'],869);
    break;
   }
-  case'summary':{
-   const stats=[[integer(v.positions),'POSITIONS CLOSED'],[integer(v.tokens),'TOKENS TRADED']];
-   const exhibits=[[v.highlight,v.recapAligned?'Featured win':'Biggest win'],[v.toughest,v.recapAligned?'Featured loss':'Toughest trade']]
-    .filter(([position])=>position).map(([position,title])=>({title,token:position.token,metric:money(position.reportedPnl,state.amounts,true),
-     color:tone(position.reportedPnl),source:'Fomo · reported result'}));
-   return recapPoster({stats,exhibits,status:v.socialBadgeLabel||'Position results reported by Fomo.'});
-  }
+
  }
  return out;
 }

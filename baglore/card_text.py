@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def renderer_version():
     return hashlib.sha256(b''.join((ROOT / p).read_bytes() for p in
-        ('web/cards.js', 'web/fomo-cards.js', 'web/card-copy.js', 'scripts/card_text.mjs'))).hexdigest()
+        ('web/cards.js', 'web/finale.js', 'web/fomo-cards.js', 'web/card-copy.js', 'scripts/card_text.mjs'))).hexdigest()
 
 
 @lru_cache(maxsize=64)

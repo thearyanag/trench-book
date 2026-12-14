@@ -10,7 +10,7 @@ async function boot(){
  await document.fonts.ready;
  const cards=recapSelection(model.cards),plan=makeVideoPlan(cards),state={amounts:options.amounts,handle:options.handle,timezone:options.timezone};
  const frame=document.getElementById('frame'),motion=createSceneMotion(frame,{enabled:()=>options.motion,manual:true});
- const markup=cards.map((card,index)=>renderCard(card,model,state,{index,total:cards.length}));
+ const markup=cards.map((card,index)=>renderCard(card,model,state,{index,total:cards.length,chapters:cards}));
  // Every frame uses local artwork, decoded before the first capture. Failures
  // retain the same initials fallback as the live reader.
  const urls=new Set(markup.flatMap(s=>Array.from(s.matchAll(/<image[^>]+href="([^"]+)"/g),m=>m[1])));

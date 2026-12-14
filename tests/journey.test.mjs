@@ -45,3 +45,34 @@ test('factual fallback recaps retain signed Fomo highlights and drop removed pos
  assert.deepEqual(removed.values.stories.map(s=>s.cardId),['loss','activity']);
  assert.ok(!removed.values.stories.some(s=>s.token?.label==='$GAIN'));
 });
+
+test('the final card uses only selected chapters, even with old dollar preferences',()=>{
+ const hold={id:'hold',kind:'conviction',token:{label:'$HELD'},values:{holding_seconds_in_period:95*86400}};
+ const people={id:'friends',kind:'fomo-people',values:{profiles:[{handle:'friend'}]}};
+ const win={...thesis,values:{...thesis.values,returnRatio:'2.147'}};
+ const loss={id:'loss',kind:'fomo-top-five',positions:[{token:{label:'$RED'},reportedPnl:'-94.49',returnRatio:'-0.951'}]};
+ const cards=[cover,hold,people,{...call,values:{...call.values,quote:'paid $300 here'}},win,loss,summary];
+ const full={...model,cards,profile:{...model.profile,avatarUrl:'/assets/profiles/reader.jpg'}};
+ const render=(chapters,handle)=>renderCard(summary,full,{handle,amounts:true},{chapters});
+ const result=render(cards,true);
+ for(const text of ['@reader','BELIEVER.','95 days in $HELD','@friend','11.85×','CALL TO PEAK','+214.7%','−95.1%','TRENCHBOOK.FUN'])assert.ok(result.includes(text),text);
+ assert.doesNotMatch(result,/\$300|425\.39|94\.49|•••/);
+ const edited=render([cover,win,summary],false);
+ assert.match(edited,/\+214\.7%/);
+ assert.doesNotMatch(edited,/BELIEVER|@reader|reader\.jpg|@friend|\$RED|\$ONE|11\.85×/);
+});
+
+test('missing return bases never become zero returns or dollar amounts in a shared recap',()=>{
+ const trade={id:'trade',kind:'breakthrough',values:{realized_pnl_usd_gross:24},token:{label:'$TRADE'}};
+ const render=entrySpend=>renderCard(summary,model,{handle:true,amounts:false},{chapters:[cover,thesis,{...trade,entrySpend},summary]});
+ for(const value of [null,0,'',-10])assert.doesNotMatch(render(value),/%|\$24|425\.39|NaN|undefined|Infinity/);
+ assert.match(render('96'),/\+25\.0%/);
+});
+
+test('Fomo-only videos show returns and use a dash if the cost basis is absent',()=>{
+ const rows=[{token:{label:'$ONE'},reportedPnl:'-60',returnRatio:'-0.3'},{token:{label:'$TWO'},reportedPnl:'-20',returnRatio:null}];
+ const card={kind:'fomo-top-five',title:'Losses',values:{},outcome:'loss',positions:rows};
+ const svg=renderCard(card,{...model,sourceType:'fomo'},{amounts:false,handle:true});
+ assert.match(svg,/−30\.0%/);assert.match(svg,/>—</);
+ assert.doesNotMatch(svg,/•••|0\.0%<\/text>.*0\.0%<\/text>|\$60|\$20/);
+});

@@ -39,7 +39,7 @@ body>.app-header{display:none!important}
 .journey-outline:hover{background:#18181b}
 .journey-link{font:500 20px/1.4 "Trenchbook Mono",monospace;letter-spacing:.08em;text-underline-offset:8px;text-decoration:underline;background:none;color:var(--ink);padding:6px 0;border:0;text-align:center}
 .journey-glyph{width:28px;height:28px;object-fit:contain;filter:invert(94%) sepia(8%) saturate(200%);flex:none;vertical-align:middle}
-.journey-button .journey-glyph,.share-tabs .selected .journey-glyph{filter:none}
+.journey-button .journey-glyph{filter:none}
 .hero-visual{position:relative;display:flex;justify-content:center;align-items:center;min-width:0;align-self:stretch}
 .journey-art{width:100%;height:100%;max-height:820px;object-fit:contain;pointer-events:none}
 .bound-book{position:relative;width:100%;aspect-ratio:984/1599;max-width:485px;filter:drop-shadow(0 20px 14px #0008)}
@@ -146,7 +146,7 @@ body>.app-header{display:none!important}
 .journey-icon{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:8px}
 .journey-icon>img{width:25px;height:25px;filter:invert(1)}
 .journey-watching .workspace,.journey-watching.focus-mode .workspace{display:flex;justify-content:center;max-width:none;margin:0;padding:0 16px 30px}
-.journey-watching .chapter-panel,.journey-watching .share-panel,.journey-watching #mobile-share,.journey-watching .player-hint,.journey-watching #focus-toggle,.journey-watching #mobile-chapters,.journey-watching #motion-toggle{display:none!important}
+.journey-watching .chapter-panel,.journey-watching .player-hint,.journey-watching #focus-toggle,.journey-watching #mobile-chapters,.journey-watching #motion-toggle{display:none!important}
 .journey-watching .player-panel{width:min(100%,430px);max-width:430px;position:relative}
 .journey-watching .player-toolbar{width:100%;height:0;margin:0;min-width:0}
 .journey-watching #chapter-counter{display:none}
@@ -166,42 +166,23 @@ body>.app-header{display:none!important}
 .watch-actions>.journey-link{font-size:15px}
 .journey-menu .button{display:flex;width:100%;margin-top:12px;text-decoration:none}
 /* Finale and sharing */
-.finale-stage{text-align:center;padding:40px 0 44px;max-width:770px;margin:auto}
-.finale-stage h1{font-size:clamp(75px,8.5vw,130px);margin:22px 0 10px}
-.finale-stage>.serif-line{font-size:32px}
-.finale-stage>.bound-book{max-width:440px;margin:20px auto 0}
-.completion-rule{font:500 18px/1.5 "Trenchbook Mono",monospace;letter-spacing:.14em;margin:30px 0!important;display:flex;align-items:center;gap:24px;justify-content:center}
-.completion-rule:before,.completion-rule:after{content:"";height:1px;background:#827f77;flex:1;max-width:110px}
-.finale-stage>.journey-button{width:90%;max-width:650px}
-.finale-links{display:flex;justify-content:center;gap:60px;margin-top:35px}
-.share-stage{padding:34px 26px 48px;max-width:1180px;margin:auto}
-.share-heading{display:flex;align-items:center;gap:22px;font-size:60px!important;line-height:1.2!important}
-.share-heading>.journey-link{line-height:1;display:flex}
-.share-layout{display:grid;grid-template-columns:1fr 1fr;gap:65px;align-items:center;margin-top:26px}
-.share-preview{display:flex;justify-content:center;align-items:center;min-width:0}
-.share-preview .bound-book{max-width:460px}
-.share-tabs{display:flex;align-items:stretch;justify-content:space-between;gap:10px;border-bottom:1px solid #827f77;padding-bottom:25px}
-.share-tabs button{display:flex;align-items:center;gap:8px;font:800 22px/1.1 "Trenchbook Display",sans-serif;padding:12px 10px;min-height:55px;white-space:nowrap;flex:1;justify-content:center}
-.share-tabs button+button{border-left:1px solid #827f77}
-.share-tabs button.selected{color:#09090b;background:var(--emerald);border-color:transparent}
-.share-tabs .journey-glyph{width:25px;height:25px}
-.journey-switch{position:relative;display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:68px;border-bottom:1px solid #827f77;font:500 14px/1.4 "Trenchbook Mono",monospace;letter-spacing:.045em;cursor:pointer}
-.journey-switch input{position:absolute;right:0;width:44px;height:26px;opacity:0;cursor:pointer}
-.toggle-track{width:44px;height:26px;flex:none;background:#454548;border-radius:20px;position:relative;pointer-events:none}
-.toggle-track:before{content:"";position:absolute;width:20px;height:20px;background:var(--ink);left:3px;top:3px;border-radius:50%;transition:transform .2s}
-.journey-switch input:checked+.toggle-track{background:var(--emerald)}
-.journey-switch input:checked+.toggle-track:before{transform:translateX(18px)}
-.journey-switch input:focus-visible+.toggle-track{outline:3px solid var(--ink);outline-offset:4px}
-.share-duration{text-align:center;font-size:28px;padding:25px 0;border-bottom:1px solid #827f77;margin-bottom:28px!important}
-.share-settings>.journey-button{width:100%}
-#share-edit{display:block;margin:28px auto 0}
-.preference-status{font:500 11px/1.5 "Trenchbook Mono",monospace;color:var(--muted);min-height:25px;margin-top:20px!important;text-align:center}
-.x-preview{width:100%;border:1px solid #827f77}
-.x-preview svg{display:block;width:100%;height:auto}
-.moment-preview{aspect-ratio:9/16;width:100%;max-width:355px;border:1px solid #827f77}
-.moment-preview svg{width:100%;height:100%;display:block}
-.moment-picker{display:block;font:500 12px "Trenchbook Mono",monospace;margin-top:25px}
-.moment-picker select{display:block;width:100%;font-size:16px;background:#111114;color:var(--ink);border:1px solid #827f77;padding:12px;margin-top:12px;max-width:100%}
+#recap-actions{width:100%;max-width:410px}
+#share-year{width:100%;min-height:55px;font-size:clamp(24px,3.5dvh,31px);gap:11px;padding:10px 4px}
+#share-year img{width:24px}
+.recap-links{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,30px);margin-top:9px}
+.recap-links button{display:flex;align-items:center;justify-content:center;gap:6px;font:500 12px/1 "Trenchbook Mono",monospace;letter-spacing:.04em;min-height:42px;white-space:nowrap;padding:2px}
+.recap-links button:hover{color:var(--emerald)}
+.recap-links img{width:17px;filter:invert(.95)}
+#workspace.at-recap .player-controls{display:none}
+#workspace.at-recap #card-frame{border:0;background:var(--paper)}
+@media(max-width:1023px){
+ .journey-watching #workspace{padding-bottom:0}
+ .journey-watching #workspace .player-panel{width:min(100%,430px);max-width:none}
+ .journey-watching #workspace #progress{margin:6px 0 9px}
+ .journey-watching #workspace #card-frame{width:min(100%,max(178px,calc((100dvh - 194px)*.5625)))}
+ .journey-watching #workspace .player-controls{margin:8px 0}
+ .journey-watching #workspace.at-recap .watch-actions{padding:13px 6px 0}
+}
 .export-stage{padding:38px 35px 45px;max-width:1100px;margin:auto}
 .export-heading h1{font-size:clamp(65px,7vw,110px);margin:20px 0 10px}
 .export-heading .serif-line{font-size:32px}
@@ -224,7 +205,7 @@ body.auth-signed-out #journey-shell,body.auth-signed-out #watch-navigation{displ
 /* Responsive web, with the mobile composition from the approved story mocks. */
 @media(min-width:1600px){.journey-shell{max-width:1550px;margin:22px auto}.journey-screen{min-height:940px}.journey-hero{min-height:940px}}
 @media(max-width:1200px) and (min-width:761px){
- .journey-hero{padding:45px 15px;gap:10px}.hero-person{font-size:25px}.serif-line{font-size:30px}.hero-actions{margin-top:32px}.journey-button{font-size:30px;min-height:70px}.edition-stamp{font-size:28px}.source-stage{padding-left:5px}.source-heading .serif-line{font-size:29px}.source-row{grid-template-columns:220px 1fr}.source-input{grid-template-columns:minmax(0,1fr);gap:6px}.source-stage form{max-width:77%}.writing-art{width:440px;right:-170px}.source-actions{gap:35px}.source-actions .journey-button{min-width:0;width:80%}.source-note{gap:20px}.source-note em{font-size:25px}.source-note>span{font-size:12px;padding-left:20px}.progress-actions{flex-wrap:wrap;gap:23px}.progress-actions .journey-button{font-size:25px}.creation-stages li{font-size:14px;gap:16px}.library-top{padding:0 15px}.library-edition{padding-left:170px}.library-edition:before{left:170px}.library-statue{left:-200px;width:400px}.library-actions{gap:15px;flex-wrap:wrap}.library-actions .journey-button{font-size:25px}.library-downloads,.older-editions{margin-left:170px}.share-layout{gap:35px}.share-stage{padding-left:5px;padding-right:5px}.share-tabs{gap:0}.share-tabs button{font-size:17px;padding:10px 6px}.share-tabs .journey-glyph{width:20px}.export-layout{gap:35px}.journey-footer{font-size:11px;gap:16px}}
+ .journey-hero{padding:45px 15px;gap:10px}.hero-person{font-size:25px}.serif-line{font-size:30px}.hero-actions{margin-top:32px}.journey-button{font-size:30px;min-height:70px}.edition-stamp{font-size:28px}.source-stage{padding-left:5px}.source-heading .serif-line{font-size:29px}.source-row{grid-template-columns:220px 1fr}.source-input{grid-template-columns:minmax(0,1fr);gap:6px}.source-stage form{max-width:77%}.writing-art{width:440px;right:-170px}.source-actions{gap:35px}.source-actions .journey-button{min-width:0;width:80%}.source-note{gap:20px}.source-note em{font-size:25px}.source-note>span{font-size:12px;padding-left:20px}.progress-actions{flex-wrap:wrap;gap:23px}.progress-actions .journey-button{font-size:25px}.creation-stages li{font-size:14px;gap:16px}.library-top{padding:0 15px}.library-edition{padding-left:170px}.library-edition:before{left:170px}.library-statue{left:-200px;width:400px}.library-actions{gap:15px;flex-wrap:wrap}.library-actions .journey-button{font-size:25px}.library-downloads,.older-editions{margin-left:170px}.journey-footer{font-size:11px;gap:16px}}
 @media(max-width:760px){
  .journey-shell{margin:8px;min-height:calc(100svh - 16px);padding:0 11px}
  .journey-header{height:45px;grid-template-columns:auto 1fr auto;gap:8px}
@@ -318,27 +299,6 @@ body.auth-signed-out #journey-shell,body.auth-signed-out #watch-navigation{displ
  .journey-watching .player-controls{margin:12px 0}
  .journey-watching .watch-actions{gap:18px}
  .watch-actions>.journey-button{font-size:26px;min-height:53px}.watch-actions>.journey-link{font-size:13px}
- .finale-stage{padding:20px 9px 28px}
- .finale-stage h1{font-size:clamp(62px,17vw,105px);margin:19px 0 7px}
- .finale-stage>.serif-line{font-size:22px;line-height:1.15}
- .finale-stage>.bound-book{width:96%;margin:15px auto 0;max-width:380px}
- .completion-rule{font-size:12px;gap:17px;margin:24px 0!important;letter-spacing:.09em}
- .finale-stage>.journey-button{width:100%;font-size:31px;min-height:65px}
- .finale-links{gap:48px;margin-top:28px}
- .share-stage{padding:19px 7px 24px}
- .share-heading{font-size:34px!important;gap:12px}.share-heading .journey-glyph{width:25px}
- .share-layout{display:flex;flex-direction:column;gap:20px;margin-top:14px}
- .share-preview{width:100%}.share-preview .bound-book{max-width:355px}
- .share-settings{width:100%}
- .share-tabs{padding-bottom:17px;gap:6px}
- .share-tabs button{font-size:18px;padding:8px 6px;min-height:43px;gap:7px}.share-tabs .journey-glyph{width:22px;height:22px}
- .journey-switch{font-size:12px;min-height:55px;gap:12px}.toggle-track{width:41px;height:25px}.toggle-track:before{width:19px;height:19px}.journey-switch input:checked+.toggle-track:before{transform:translateX(16px)}
- .share-duration{font-size:24px;padding:22px 0;margin-bottom:25px!important}
- .share-settings>.journey-button{font-size:31px;min-height:66px}
- #share-edit{margin-top:25px;font-size:16px}
- .preference-status{font-size:10px;margin-top:18px!important;min-height:16px}
- .moment-preview{width:92%;max-width:340px}
- .x-preview{margin:15px 0}
  .export-stage{padding:25px 8px}
  .export-heading h1{font-size:clamp(50px,14vw,85px);margin:20px 0 10px}
  .export-heading .serif-line{font-size:24px}
@@ -352,25 +312,9 @@ body.auth-signed-out #journey-shell,body.auth-signed-out #watch-navigation{displ
  .route-loading h1,.route-error h1{font-size:65px}
  .flow-error{font-size:14px}
 }
-@media(prefers-reduced-motion:reduce){.toggle-track:before,.progress-reading progress::-webkit-progress-value{transition:none}}
+@media(prefers-reduced-motion:reduce){.progress-reading progress::-webkit-progress-value{transition:none}}
 
-@media(max-width:760px){.journey-watching .card-frame,.journey-watching.focus-mode .card-frame{width:min(100%,calc((100svh - 260px)*.5625))}.sources+.journey-footer{display:none}}
-@media(max-width:760px){
- .finale-stage{padding-top:17px}
- .finale-stage .edition-stamp{font-size:20px;padding:5px 9px 6px}
- .finale-stage h1{font-size:60px;margin:14px 0 7px}
- .finale-stage>.serif-line{font-size:17px;line-height:1.1}
- .finale-stage>.bound-book{max-width:250px;margin-top:13px}
- .finale-stage .completion-rule{margin:16px 0!important;font-size:11px}
- .finale-stage>.journey-button{min-height:58px;font-size:28px}
- .finale-stage .finale-links{margin-top:22px;gap:38px}
- .share-preview .bound-book{max-width:250px}
-}
-.playback-details{margin-top:18px;font:500 12px/1.5 "Trenchbook Mono",monospace;color:var(--muted)}
-.playback-details summary{cursor:pointer;text-align:center;padding:7px;min-height:34px;text-underline-offset:4px}
-.playback-details[open] summary{color:var(--ink)}
-.playback-details .journey-switch{color:var(--ink)}
-@media(max-width:760px){.share-preview .bound-book{max-width:220px}.share-switches .journey-switch{min-height:48px}.share-duration{padding:18px 0;margin-bottom:22px!important}.playback-details{margin-top:12px}}
+@media(max-width:760px){.sources+.journey-footer{display:none}}
 .provider-recovery .hero-copy h1{position:relative;max-width:950px;width:950px;font-size:116px}
 .recovery-explanation{font-size:23px;line-height:1.4;margin-top:19px!important}
 .provider-recovery .hero-actions{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:27px}
@@ -426,16 +370,6 @@ body.auth-signed-out #journey-shell,body.auth-signed-out #watch-navigation{displ
 @media(max-width:760px){.preview-play{width:56px;height:56px;padding:14px}.preview-play .journey-glyph{width:28px;height:28px}}
 .coverage-note{font-size:14px;line-height:1.5;color:var(--muted);margin-top:22px!important;max-width:500px}
 .coverage-note .journey-link{font-size:11px;margin-left:10px}
-@media(max-width:760px){
- .share-stage{padding-top:7px}
- .share-layout{margin-top:0}
- .share-switches .journey-switch{min-height:44px}
- .share-duration{font-size:20px;padding:14px 0;margin-bottom:18px!important}
- .share-settings>.journey-button{font-size:30px;min-height:59px}
- .finale-stage{padding-top:7px}
- .finale-stage h1{font-size:70px;line-height:.8;transform:scaleX(.9);margin:10px 0 5px}
- .finale-stage>.bound-book{margin-top:6px}
-}
 @media(max-width:760px){
  .export-stage{padding-top:10px}
  .export-heading .edition-stamp{font-size:20px;padding:5px 9px 6px}
@@ -500,9 +434,6 @@ html,body{overflow-x:clip}
 .archive-row strong{display:block;font-size:18px}
 .archive-row small{display:block;font:500 11px/1.6 "Trenchbook Mono",monospace;color:var(--muted);margin-top:4px}
 .archive-row:hover strong{color:var(--emerald)}
-.playback-modal{width:min(460px,calc(100vw - 32px))}
-#playback-done{width:100%;margin-top:25px}
-.playback-options{display:block;margin:14px auto 0;font-size:13px}
 .watch-navigation #sound-toggle{position:static;width:40px;min-width:40px;height:40px;flex:none;background:transparent;margin:0}
-@media(max-width:760px){.library-tools{justify-content:center}.playback-options{font-size:12px}}
+@media(max-width:760px){.library-tools{justify-content:center}}
 .source-art{position:absolute;inset:0;overflow:clip;pointer-events:none}
