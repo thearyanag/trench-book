@@ -4,6 +4,26 @@ import {renderCard} from '../web/cards.js';
 import {recapSelection} from '../web/recap.js';
 import {entryRoute,publicPage} from '../web/entry-route.js';
 import {parseSources} from '../web/sources.js';
+import {yearbookPhoto} from '../web/yearbook-photo.js';
+
+const clerkPhoto=src=>'https://img.clerk.com/'+Buffer.from(JSON.stringify({type:'proxy',src})).toString('base64url');
+test('yearbook portraits request the larger X image and retain the Clerk fallback',()=>{
+ for(const ext of ['jpg','png','webp']){
+  const base='https://pbs.twimg.com/profile_images/1234/a_B-23';
+  const url=clerkPhoto(base+'_normal.'+ext);
+  assert.deepEqual(yearbookPhoto(url),{src:base+'_400x400.'+ext,fallback:url});
+ }
+});
+
+test('only known X thumbnail paths can replace the supplied Clerk portrait',()=>{
+ const normal='https://pbs.twimg.com/profile_images/1234/abc_normal.jpg';
+ for(const url of ['https://img.clerk.com/opaque',clerkPhoto(normal.replace('.com/','.com.example/')),
+  clerkPhoto(normal.replace('profile_images','media')),clerkPhoto(normal+'?variant=other'),
+  clerkPhoto(normal.replace('_normal','_400x400')),clerkPhoto(normal.replace('1234','..'))]){
+  assert.deepEqual(yearbookPhoto(url),{src:url});
+ }
+ for(const url of [null,'',normal,'https://img.clerk.com.example/avatar'])assert.equal(yearbookPhoto(url),null);
+});
 
 test('the cover and class are public while a sign-in goes to the source form',()=>{
  for(const path of ['/','/class','/class/reader_1'])assert.ok(publicPage(path));

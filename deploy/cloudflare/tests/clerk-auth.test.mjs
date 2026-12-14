@@ -104,6 +104,13 @@ test('backend release headers come from the invoking Worker, not the client',()=
 });
 
 
+test('only the image policy allows the X profile image path',()=>{
+ const directives=authCsp(env).split(';').map(value=>value.trim());
+ assert.deepEqual(directives.filter(value=>value.includes('twimg.com')),[
+  "img-src 'self' data: blob: https://img.clerk.com https://pbs.twimg.com/profile_images/"
+ ]);
+});
+
 test('authenticated media previews allow local blobs without opening remote media sources',()=>{
  const policy=authCsp(env);
  assert.ok(policy.includes("media-src 'self' blob:"));

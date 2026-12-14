@@ -1,5 +1,6 @@
 import {esc} from './cards.js';
 import {sourceForm,wireSources} from './sources.js';
+import {yearbookPhoto} from './yearbook-photo.js';
 
 const root=document.getElementById('annual');
 const mobile=matchMedia('(max-aspect-ratio:1/1)');
@@ -19,12 +20,18 @@ const stage=job=>job.status==='queued'?(job.ahead?job.ahead+' ahead':'In line'):
  ({resolving:'Finding profiles…',enriching:'Finding moments…',assembling:'Binding pages…',editing:'Choosing chapters…',complete:'Finishing up…'})[job.phase]||'Reading trades…';
 
 function photo(person){
- const url=person?.avatarUrl;
- const image=typeof url==='string'&&/^https:\/\/img\.clerk\.com\//.test(url)
-  ?`<img src="${esc(url)}" alt="" referrerpolicy="no-referrer">`:'';
+ const portrait=yearbookPhoto(person?.avatarUrl);
+ const fallback=portrait?.fallback?` data-fallback="${esc(portrait.fallback)}"`:'';
+ const image=portrait?`<img src="${esc(portrait.src)}"${fallback} alt="" referrerpolicy="no-referrer">`:'';
  return `<div class="yb-photo">${silhouette}${image}</div>`;
 }
-root.addEventListener('error',e=>{if(e.target.matches?.('.yb-photo img:not(.yb-figure)'))e.target.remove()},true);
+root.addEventListener('error',({target})=>{
+ if(!target.matches?.('.yb-photo img:not(.yb-figure)'))return;
+ const fallback=target.dataset.fallback;
+ if(!fallback){target.remove();return}
+ delete target.dataset.fallback;
+ target.src=fallback;
+},true);
 
 function profile(row){
  const href=entryURL(row);
@@ -41,7 +48,7 @@ function firstSlot(){
  const match=people?.find(p=>p.handle.toLowerCase()===handle.toLowerCase());
  const label=job?stage(job):bookId?'▶ PLAY MY YEAR':'YOUR SPOT';
  const caption=job?'Check back in a minute.':bookId?ownTitle||match?.title||'Class of ’26':'Class of ’26';
- const inner=`${photo(account)}<span class="yb-band${job?' working':''}" role="status">${esc(label)}</span>
+ const inner=`${photo(match?.avatarUrl?match:account)}<span class="yb-band${job?' working':''}" role="status">${esc(label)}</span>
   <strong>${handle?'@'+esc(handle):'Your entry'}</strong><em>${esc(caption)}</em>`;
  return bookId?route('/watch/'+bookId,inner,'yb-tile yb-own ready'):`<div class="yb-tile yb-own">${inner}</div>`;
 }

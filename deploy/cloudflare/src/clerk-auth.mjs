@@ -53,7 +53,7 @@ export function isPrivateRoute(path) {
 
 export function authCsp(env) {
   const origin=clerkOrigin(env.CLERK_PUBLISHABLE_KEY);
-  return "default-src 'self'; script-src 'self' "+origin+" https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.clerk.com; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' "+origin+" https://*.protect.clerk.com:*; frame-src "+origin+" https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'";
+  return "default-src 'self'; script-src 'self' "+origin+" https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.clerk.com https://pbs.twimg.com/profile_images/; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' "+origin+" https://*.protect.clerk.com:*; frame-src "+origin+" https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'";
 }
 
 export function localBackend(request,env) {
