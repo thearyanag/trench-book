@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime, timezone
+from functools import cached_property
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -95,6 +96,11 @@ class VideoExports:
             digest.update((self.root/file).read_bytes())
         return digest.hexdigest()
 
+    @cached_property
+    def renderer_revision(self):
+        # Assets are immutable for the lifetime of a deployed container.
+        return self._revision()
+
     def submit(self, options, owner=None, model_override=None):
         if owner is not None:
             from .library import user_id
@@ -108,7 +114,7 @@ class VideoExports:
         model=validate_options(options,model)
         # Even an older client with saved dollar settings gets a shareable video.
         options={**options,'amounts':False}
-        signature=hashlib.sha256(json.dumps({'options':options,'owner':owner,'source':snapshot_id(model),'renderer':self._revision()},sort_keys=True).encode()).hexdigest()
+        signature=hashlib.sha256(json.dumps({'options':options,'owner':owner,'source':snapshot_id(model),'renderer':self.renderer_revision},sort_keys=True).encode()).hexdigest()
         with self.lock:
             for job in self.jobs.values():
                 if job['signature']==signature and job['status'] not in ('failed','interrupted'):
@@ -132,7 +138,7 @@ class VideoExports:
             identity=str(uuid.uuid4());folder=self.folder/identity;folder.mkdir(parents=True,exist_ok=True,mode=0o700)
             public_name = str(model.get('profile', {}).get('handle', 'trader')).lstrip('@') if options['handle'] else 'trader'
             public_name = re.sub(r'[^A-Za-z0-9_-]', '-', public_name)[:60] or 'trader'
-            job={'id':identity,'signature':signature,'status':'queued','phase':'preparing','progress':0,
+            job={'id':identity,'signature':signature,'renderer':self.renderer_revision,'status':'queued','phase':'preparing','progress':0,
                  'createdAt':now(),'cards':len(model['cards']),
                  'filename':f"trenchbook-{public_name}-wrap.mp4"}
             if owner:
@@ -144,7 +150,9 @@ class VideoExports:
         return self.get(identity)
 
     def _public(self, job):
-        data={k:v for k,v in job.items() if k not in ('signature','owner')}
+        data={k:v for k,v in job.items() if k not in ('signature','owner','renderer')}
+        # Archived films can still be downloaded explicitly, even after a redesign.
+        data['currentRenderer']=bool(job.get('renderer') and job['renderer']==self.renderer_revision)
         if job['status']=='complete':
             base=('/api/me/exports/' if job.get('owner') else '/api/exports/')+job['id']
             data.update(videoUrl=base+'/video',downloadUrl=base+'/download',posterUrl=base+'/poster')

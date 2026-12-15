@@ -73,6 +73,10 @@ class VideoExportTests(unittest.TestCase):
                 with patch.object(manager,'_revision',return_value='test-revision'),patch.object(manager,'_run'):
                     first=manager.submit(options(m));same=manager.submit({**options(m),'amounts':False})
                     self.assertEqual(first['id'],same['id']);self.assertNotIn('signature',first)
+                    self.assertTrue(first['currentRenderer'])
+                    self.assertNotIn('renderer',first)
+                    self.assertFalse(manager._public({'status':'queued'})['currentRenderer'])
+                    self.assertFalse(manager._public({'status':'queued','renderer':'old'})['currentRenderer'])
                     other=manager.submit({**options(m),'music':False});self.assertNotEqual(first['id'],other['id'])
                     with self.assertRaises(RuntimeError):manager.submit({**options(m),'motion':False})
                     with self.assertRaises(KeyError):manager.file(first['id'],'video')

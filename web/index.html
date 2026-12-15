@@ -114,7 +114,7 @@
           <button id="share-year" class="journey-button" disabled><img src="/assets/icons/share-network.svg" alt="">SHARE MY YEAR</button>
           <div class="recap-links">
             <button id="replay"><img src="/assets/icons/arrow-clockwise.svg" alt="">REPLAY</button>
-            <button id="save-video"><img src="/assets/icons/film-strip.svg" alt="">SAVE FULL VIDEO</button>
+            <button id="save-video" aria-live="polite" aria-atomic="true"><img src="/assets/icons/film-strip.svg" alt=""><span>SAVE FULL VIDEO</span></button>
           </div>
         </div>
       </div>
@@ -126,7 +126,11 @@
   <dialog id="moments-dialog" class="modal moments-modal"><div class="modal-top"><div><span class="section-label">Edit your deck</span><h2>Choose moments.</h2><p>Choose the moments you want in your story.</p></div><button class="icon-button close-dialog" aria-label="Close moment selection"><span data-icon="close"></span></button></div><div id="moments-grid" class="moments-grid"></div><div class="modal-bottom"><span id="selected-count"></span><button id="apply-moments" class="button primary">Back to my story<span data-icon="right"></span></button></div></dialog>
   <dialog id="receipt-dialog" class="modal receipt-modal"><div class="modal-top"><div><span class="section-label">Source record</span><h2 id="receipt-title">The receipt.</h2></div><button class="icon-button close-dialog" aria-label="Close receipt"><span data-icon="close"></span></button></div><div id="receipt-content" class="receipt-content"></div></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <dialog id="story-menu" class="modal journey-menu"><div class="modal-top"><h2>Your story.</h2><button class="icon-button close-dialog" aria-label="Close story options"><span data-icon="close"></span></button></div><button id="menu-moments" class="button secondary">Choose moments</button><button id="menu-about" class="button secondary">About this wrap</button><button id="menu-motion" class="button secondary">Pause animations</button></dialog>
+  <dialog id="story-menu" class="modal journey-menu"><div class="modal-top"><h2>Your story.</h2><button class="icon-button close-dialog" aria-label="Close story options"><span data-icon="close"></span></button></div><div id="saved-video-tools" hidden>
+    <button type="button" id="preview-video" class="button secondary">Preview video</button>
+    <video id="saved-video" controls playsinline hidden aria-label="Your saved video"></video>
+    <button type="button" id="copy-video-caption" class="button secondary">Copy caption</button>
+  </div><button id="menu-moments" class="button secondary">Choose moments</button><button id="menu-about" class="button secondary">About this wrap</button><button id="menu-motion" class="button secondary">Pause animations</button></dialog>
   <dialog id="library-dialog" class="modal library-modal" aria-labelledby="library-dialog-title"><div class="modal-top"><div><span class="section-label">Your editions, on record</span><h2 id="library-dialog-title">Your archive.</h2></div><button class="icon-button close-dialog" aria-label="Close archive"><span data-icon="close"></span></button></div><div id="library-archive-content"></div></dialog>
 </body>
 </html>

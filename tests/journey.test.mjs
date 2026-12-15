@@ -4,6 +4,7 @@ import {renderCard} from '../web/cards.js';
 import {recapSelection} from '../web/recap.js';
 import {entryRoute,publicPage} from '../web/entry-route.js';
 import {parseSources} from '../web/sources.js';
+import {createRecapExport,matchesRecap,videoControl} from '../web/video-export.js';
 import {yearbookPhoto} from '../web/yearbook-photo.js';
 import {editionTitle,titleMottos} from '../web/edition-title.js';
 
@@ -242,4 +243,52 @@ test('thin or malformed evidence cannot manufacture a public title',()=>{
   byHour({0:9},9),byHour({0:5,6:5}),byHour({0:20}),byHour({24:10}),
   moment('drawdown',{post_exit_decline:0.99}),moment('breakthrough',{realized_pnl_usd_gross:60})];
  assert.equal(editionTitle([cover,...sparse,summary],{recoveredDrawdown:'false',tokens:9}),'On Record');
+});
+
+
+const snapshot={wrap:'book-one',snapshotId:'snap',cards:['cover','held','summary'],music:true,motion:true,timezone:'UTC',amounts:false,handle:true};
+const video={wrapId:snapshot.wrap,id:'film-one',options:snapshot,currentRenderer:true,status:'complete'};
+
+test('video download applies only to the matching edition and playback preferences',()=>{
+ assert.ok(matchesRecap(video,snapshot));
+ for(const change of [{wrap:'another'},{snapshotId:'new'},{music:false},{motion:false},{timezone:'Asia/Kolkata'},
+  {cards:['cover','summary']},{cards:['cover','other','summary']},{handle:false}]){
+  assert.equal(matchesRecap(video,{...snapshot,...change}),false);
+ }
+ assert.equal(matchesRecap({...video,options:{...snapshot,amounts:true}},snapshot),false);
+ assert.equal(matchesRecap({...video,options:null},snapshot),false);
+});
+
+test('recap button reflects queued, active, complete and recoverable states',()=>{
+ assert.equal(videoControl().label,'SAVE FULL VIDEO');
+ assert.equal(videoControl({status:'queued'}).busy,true);
+ assert.equal(videoControl({status:'rendering',progress:6}).label,'EXPORTING 6%');
+ assert.equal(videoControl({status:'rendering',progress:100}).progress,99);
+ assert.equal(videoControl(video).label,'DOWNLOAD VIDEO');
+ for(const status of ['failed','interrupted'])assert.equal(videoControl({status}).label,'RETRY EXPORT');
+});
+
+test('one export per tap, no stale completion after changing edition, explicit archive still opens',async()=>{
+ const button={style:{setProperty(){}},dataset:{},lastChild:{},querySelector:()=>({getAttribute(){}})};
+ let resolveJob,submits=0;
+ const api=async(path,body)=>{
+  assert.equal(path,'/api/me/exports');assert.deepEqual(body,snapshot);submits++;
+  return new Promise(resolve=>{resolveJob=resolve});
+ };
+ const controller=createRecapExport({button,api,prepare:async()=>{},toast:assert.fail});
+ const old={...video,currentRenderer:false};
+ controller.resume(snapshot,[old]);
+ assert.equal(button.dataset.state,'idle');
+ const pending=controller.activate(snapshot);
+ await controller.activate(snapshot);
+ assert.equal(button.disabled,true);assert.equal(submits,1);
+ controller.reset();
+ resolveJob(video);await pending;
+ assert.equal(controller.ready,null);assert.equal(button.disabled,false);
+ controller.resume(snapshot,[old],old);
+ assert.equal(controller.ready,old);
+ controller.resume(snapshot,[video]);
+ assert.equal(controller.ready,video);
+ controller.resume({...snapshot,motion:false},[video]);
+ assert.equal(button.lastChild.textContent,'SAVE FULL VIDEO');
 });

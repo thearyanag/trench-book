@@ -1,73 +1,107 @@
-import {makeVideoPlan} from './video-plan.js';
-import {authFetch} from './auth.js';
+// Only resume a film for the exact recap and playback settings that produced it.
+// Older renders remain accessible through their explicit saved-video links.
+export function matchesRecap(job,snapshot){
+ const options=job.options;
+ return !!options&&job.wrapId===snapshot.wrap&&options.snapshotId===snapshot.snapshotId&&
+  options.amounts===false&&options.handle===snapshot.handle&&options.music===snapshot.music&&
+  options.motion===snapshot.motion&&options.timezone===snapshot.timezone&&
+  Array.isArray(options.cards)&&options.cards.length===snapshot.cards.length&&
+  options.cards.every((id,i)=>id===snapshot.cards[i]);
+}
 
-export const videoLength=seconds=>{const n=Math.round(seconds);return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`};
+export function videoControl(job){
+ if(!job)return {label:'SAVE FULL VIDEO',icon:'film-strip'};
+ if(job.status==='complete')return {label:'DOWNLOAD VIDEO',icon:'download-simple',ready:true};
+ if(['failed','interrupted'].includes(job.status))return {label:'RETRY EXPORT',icon:'arrow-clockwise'};
+ const progress=Math.min(99,Math.max(0,Math.floor(Number(job.progress)||0)));
+ return {label:job.status==='queued'?'QUEUED':`EXPORTING ${progress}%`,icon:'film-strip',busy:true,progress};
+}
 
-export function createVideoExporter({getSnapshot,pause,toast}){
- const $=id=>document.getElementById(id),dialog=$('video-dialog'),preview=$('video-preview');
- let active=null,requestKey=null,timer,abort,disposed=false,suspended=false,pollFailures=0;
- const phases={preparing:'Preparing your cards',rendering:'Animating your story',soundtrack:'Adding your soundtrack',complete:'Your video is ready'};
- async function request(url,options){
-  abort=new AbortController();const timeout=setTimeout(()=>abort.abort(),15000);
-  try{const response=await authFetch(url,{...options,signal:abort.signal});const data=await response.json();
-   if(!response.ok)throw Error(data.error||'Your video couldn’t be prepared.');return data;
-  }finally{clearTimeout(timeout)}
+export function createRecapExport({button,api,authFetch,prepare,toast}){
+ let current=null,version=0,timer,download,savedJobs=[];
+ function paint({label,icon,busy=false,ready=false,progress=0}){
+  button.disabled=busy;
+  button.dataset.state=ready?'ready':busy?'busy':'idle';
+  button.style.setProperty('--video-progress',progress+'%');
+  const image=button.querySelector('img'),src='/assets/icons/'+icon+'.svg';
+  if(image.getAttribute('src')!==src)image.src=src;
+  if(button.lastChild.textContent!==label)button.lastChild.textContent=label;
  }
- function progress(job){
-  active=job;$('video-progress').hidden=false;$('video-progress').value=job.progress;
-  $('video-state').textContent=job.status==='failed'?job.error:(phases[job.phase]||'Preparing your video')+(job.status==='complete'?'':` · ${job.progress}%`);
-  $('video-create').hidden=job.status==='complete';$('video-create').disabled=!['failed','complete'].includes(job.status);
-  $('video-create').textContent=job.status==='failed'?'Try again':'Create video';
-  $('video-options').hidden=job.status!=='failed';
-  $('video-another').hidden=job.status!=='complete';
-  if(job.status==='complete'){
-   preview.src=job.videoUrl;preview.poster=job.posterUrl;preview.hidden=false;
-   $('video-download').href=job.downloadUrl;$('video-download').download=job.filename;$('video-download').hidden=false;
-   $('video-state').textContent=`Your video is ready · ${videoLength(job.duration)}`;
-   if(!dialog.open)toast('Your wrap video is ready. Open Save full wrap to download it.');
-  }
+ function reset(){
+  ++version;
+  clearTimeout(timer);
+  download?.abort();
+  current=null;savedJobs=[];
+  paint(videoControl(null));
  }
- async function poll(){
-  if(disposed||suspended||!active)return;
-  try{const job=await request('/api/exports/'+encodeURIComponent(active.id));if(disposed)return;
-   pollFailures=0;progress(job);if(!['complete','failed'].includes(job.status))timer=setTimeout(poll,1000);
+ function track(job,epoch,failures=0){
+  const index=savedJobs.findIndex(row=>row.id===job.id);
+  if(index<0)savedJobs.unshift(job);
+  else savedJobs[index]=job;
+  current=job;
+  const control=videoControl(job);
+  paint(control);
+  if(!control.busy)return;
+  timer=setTimeout(async()=>{
+   if(epoch!==version)return;
+   if(document.hidden){track(job,epoch,failures);return}
+   try{
+    const next=await api('/api/me/exports/'+encodeURIComponent(job.id));
+    if(epoch===version)track(next,epoch);
+   }catch{
+    if(epoch!==version)return;
+    if(failures<2){track(job,epoch,failures+1);return}
+    paint({label:'CHECK PROGRESS',icon:'arrow-clockwise'});
+    toast('Couldn’t check the video. Tap to reconnect.');
+   }
+  },1500*(failures+1));
+ }
+ function resume(snapshot,jobs=[],explicit){
+  reset();
+  savedJobs=jobs;
+  const job=explicit||jobs.find(j=>matchesRecap(j,snapshot)&&(j.currentRenderer||['queued','rendering'].includes(j.status)));
+  if(job)track(job,version);
+ }
+ async function fetchFile(job,signal){
+   const response=await authFetch(job.downloadUrl,{signal});
+   if(!response.ok||!response.headers.get('Content-Type')?.startsWith('video/mp4'))throw Error();
+   const file=await response.blob();
+   if(!file.size||job.bytes&&file.size!==job.bytes)throw Error();
+   return file;
+ }
+ async function saveFile(job,epoch){
+  paint({label:'DOWNLOADING…',icon:'download-simple',busy:true});
+  download=new AbortController();
+  try{
+   const file=await fetchFile(job,download.signal);
+   if(epoch!==version)return;
+   const link=document.createElement('a');
+   const url=URL.createObjectURL(file);
+   link.href=url;link.download=job.filename;
+   document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
   }catch{
-   if(disposed||suspended)return;
-   if(++pollFailures<3){timer=setTimeout(poll,2000);return}
-   active.status='failed';$('video-state').textContent='The progress check couldn’t connect. Tap Try again to reconnect.';
-   $('video-create').disabled=false;$('video-create').textContent='Try again';
+   if(epoch===version)toast('Download failed. Tap Download video to retry.');
+  }finally{
+   if(epoch===version){download=null;paint(videoControl(job))}
   }
  }
- function open(){
-  const snapshot=getSnapshot();if(!snapshot)return;pause();
-  if(active&&!['failed','complete'].includes(active.status)){dialog.showModal();return}
-  const same=requestKey===JSON.stringify(snapshot.options);
-  if(same&&active?.status==='complete'){dialog.showModal();return}
-  active=null;preview.pause();preview.removeAttribute('src');preview.hidden=true;
-  $('video-another').hidden=true;
-  $('video-download').hidden=true;$('video-progress').hidden=true;$('video-options').hidden=false;
-  $('video-create').hidden=false;$('video-create').disabled=false;$('video-create').textContent='Create video';
-  $('video-music').checked=snapshot.options.music;$('video-motion').checked=snapshot.options.motion;
-  const plan=makeVideoPlan(snapshot.cards);
-  $('video-details').textContent=`${snapshot.cards.length} cards · ${videoLength(plan.duration)} · 1080 × 1920 MP4`;
-  $('video-privacy').textContent=[snapshot.options.amounts?'Dollar amounts shown':'Dollar amounts hidden',snapshot.options.handle?'Your handle shown':'Your handle hidden'].join(' · ');
-  $('video-state').textContent='Export your selected cards as a vertical video.';dialog.showModal();
+ async function activate(snapshot){
+  if(button.disabled)return;
+  const epoch=version;
+  if(current?.status==='complete')return saveFile(current,epoch);
+  if(current&&videoControl(current).busy){track(current,epoch);return}
+  paint({label:'STARTING…',icon:'film-strip',busy:true});
+  try{
+   await prepare();
+   if(epoch!==version)return;
+   const job=await api('/api/me/exports',snapshot);
+   if(epoch===version)track(job,epoch);
+  }catch(error){
+   if(epoch!==version)return;
+   paint(videoControl(current));
+   toast(error.message||'Video couldn’t start. Try again.');
+  }
  }
- async function create(){
-  const snapshot=getSnapshot();if(!snapshot)return;
-  const options={...snapshot.options,music:$('video-music').checked,motion:$('video-motion').checked};
-  requestKey=JSON.stringify(snapshot.options);clearTimeout(timer);pollFailures=0;
-  $('video-create').disabled=true;$('video-state').textContent='Preparing your video…';
-  try{const job=await request('/api/exports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(options)});
-   if(disposed)return;progress(job);if(!['complete','failed'].includes(job.status))timer=setTimeout(poll,500);
-  }catch(error){if(disposed)return;$('video-state').textContent=error.message;$('video-create').disabled=false;$('video-create').textContent='Try again';}
- }
- for(const id of ['export-video','mobile-video','overview-video'])$(id).addEventListener('click',open);
- $('video-create').addEventListener('click',create);
- $('video-another').addEventListener('click',()=>{active=null;requestKey=null;dialog.close();open()});
- dialog.addEventListener('close',()=>preview.pause());
- document.addEventListener('visibilitychange',()=>{if(document.hidden)preview.pause()});
- window.addEventListener('pagehide',event=>{suspended=true;disposed=!event.persisted;clearTimeout(timer);abort?.abort();preview.pause()});
- window.addEventListener('pageshow',event=>{if(event.persisted){suspended=false;if(active&&!['complete','failed'].includes(active.status))timer=setTimeout(poll,0)}});
- return {open};
+ return {activate,resume,reset,get ready(){return current?.status==='complete'?current:null},fetchFile};
 }

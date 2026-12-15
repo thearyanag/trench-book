@@ -1,6 +1,7 @@
 import {authFetch,startAuthentication} from './auth.js';
 import {reader} from './app.js';
 import {renderCard,esc} from './cards.js';
+import {createRecapExport} from './video-export.js';
 import {storyDuration} from './motion.js';
 import {entryRoute,publicPage} from './entry-route.js';
 import {showYearbook,hideYearbook} from './yearbook.js';
@@ -132,12 +133,13 @@ function openArchive(){
  $('library-archive-content').innerHTML=`${editions?'<h3>Your editions</h3>'+editions:''}${videos?'<h3>Saved videos</h3>'+videos:''}${jobs?'<h3>In progress</h3>'+jobs:''}`;
  $('library-dialog').showModal();
 }
-function watch(play=false){
+function watch(play=false,savedVideo){
  hideYearbook();
  screen.innerHTML='';$('journey-shell').hidden=true;$('watch-navigation').hidden=false;
  const index=reader.cards.findIndex(card=>card.id===location.hash.slice(1));
  document.body.classList.add('journey-watching');
  reader.show(index>=0?index:0);
+ videoExport.resume(reader.snapshot,me.exports,savedVideo);
  $('menu-motion').textContent=reader.options.motion?'Pause animations':'Play animations';
  if(play&&reader.index!==reader.cards.length-1)reader.play();
 }
@@ -150,51 +152,36 @@ async function persistPreferences(){
  await save;
  if(currentId===id)lastPreferences=key;
 }
-async function saveVideo(){
- const button=$('save-video'),version=routeVersion;
- if(button.disabled||!reader.model||reader.cards[reader.index]?.kind!=='summary')return;
- reader.pause();button.disabled=true;
- try{
+const videoExport=createRecapExport({
+ button:$('save-video'),api,authFetch,toast:reader.toast,
+ async prepare(){
   if(reader.cards.reduce((sum,card)=>sum+storyDuration(card.kind),0)>300000)throw Error('Choose fewer moments for a video under five minutes.');
-  const snapshot=reader.snapshot;
   await persistPreferences();await saveChain;
-  if(version!==routeVersion)return;
-  const job=await api('/api/me/exports',snapshot);
-  if(version===routeVersion)navigate('/export/'+job.id);
- }catch(error){if(version===routeVersion)reader.toast(error.message||'Video couldn’t start. Try again.')}
- finally{button.disabled=false}
+ }
+});
+function saveVideo(){
+ if(!reader.model||reader.cards[reader.index]?.kind!=='summary')return;
+ reader.pause();
+ void videoExport.activate(reader.snapshot);
 }
-let mediaUrl=null,mediaPoster=null,mediaJob=null;
-function clearMedia(){if(mediaUrl)URL.revokeObjectURL(mediaUrl);if(mediaPoster)URL.revokeObjectURL(mediaPoster);mediaUrl=null;mediaPoster=null;mediaJob=null}
-async function authorizedMedia(path){const response=await authFetch(path);if(!response.ok)throw Error('The download couldn’t load. Please retry.');return URL.createObjectURL(await response.blob())}
-function exportCaption(options=reader.options){return `${options.handle?reader.model.profile.handle+' · ':''}My 2026, on record. #Trenchbook`}
-function readyToShare({url,filename,poster='',options=reader.options}){
- present(`<section class="export-stage"><div class="export-heading">${stamp}<h1>READY<br>TO SHARE.</h1><p class="serif-line">Your year, ready for the timeline.</p></div><div class="export-layout"><div class="export-preview"><div class="bound-book"><div class="bound-page"><video id="finished-video" controls playsinline preload="metadata" src="${esc(url)}" ${poster?`poster="${esc(poster)}"`:''} aria-label="Your full wrap video"></video><button id="preview-play" class="preview-play" aria-label="Play exported video">${icon('play')}</button></div><img class="bound-frame" src="/assets/art/journey/book-frame.png" alt=""></div></div><div class="export-actions"><p class="export-saved serif-line">${icon('check')}Your video is saved in My Trenchbook.</p><p class="mono-note">${'1080 × 1920 · MP4 · '+(options.music?'WITH MUSIC':'WITHOUT MUSIC')+(options.amounts?' · INCLUDES DOLLAR AMOUNTS':'')}</p><a class="journey-button" href="${esc(url)}" download="${esc(filename)}">${icon('download-simple')}DOWNLOAD VIDEO</a><button id="export-copy" class="journey-link">${icon('copy')}COPY CAPTION</button><label class="caption-label sr-only" for="export-caption">A caption to go with it</label><textarea id="export-caption" readonly rows="2">${esc(exportCaption(options))}</textarea><div class="export-links">${link('/my','MY TRENCHBOOK')}${link('/watch/'+currentId+'#summary','VIEW RECAP')}</div></div></div></section>`,'export-ready');
- const videoElement=$('finished-video'),playButton=$('preview-play');
- if(videoElement&&playButton){playButton.addEventListener('click',()=>void videoElement.play().catch(()=>reader.toast('Press play on the video to try again.')));videoElement.addEventListener('play',()=>{playButton.hidden=true});videoElement.addEventListener('pause',()=>{playButton.hidden=false})}
- $('export-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('export-caption').value);reader.toast('Caption copied')}catch{$('export-caption').focus();$('export-caption').select();reader.toast('Select and copy your caption')}});
-}
-async function exportView(job,version){
- if(job.wrapId)await loadEdition(job.wrapId,!job.wrapId.startsWith('book-'));
+
+// Bookmarked and archived video links open the same recap as the reader.
+async function openSavedVideo(id,version){
+ const job=await api('/api/me/exports/'+encodeURIComponent(id));
  if(version!==routeVersion)return;
- if(job.status==='complete'){
-  if(mediaJob!==job.id){clearMedia();[mediaUrl,mediaPoster]=await Promise.all([authorizedMedia(job.videoUrl),authorizedMedia(job.posterUrl).catch(()=>null)]);mediaJob=job.id}
-  if(version!==routeVersion)return;
-  readyToShare({url:mediaUrl,filename:job.filename,poster:mediaPoster||'',options:job.options});return;
- }
- if(['failed','interrupted'].includes(job.status)){
-  present(`<section class="journey-hero recovery-hero"><div class="hero-copy">${stamp}<h1>LET’S GIVE IT<br>ANOTHER TAKE.</h1><p class="serif-line">The video didn’t finish. You can save it again from your recap.</p><div class="hero-actions">${link('/watch/'+currentId+'#summary','BACK TO MY RECAP',true)}${link('/my','MY TRENCHBOOK')}</div></div><div class="hero-visual">${art('recovery-book')}</div></section>`,'recovery');return;
- }
- const names={queued:'Your video is in line.',preparing:'Preparing your cards.',rendering:'Animating your story.',soundtrack:'Adding your soundtrack.'};
- present(`<section class="journey-hero progress-hero"><div class="hero-copy">${stamp}<h1>YOUR YEAR.<br>IN THE MAKING.</h1><p class="serif-line">${names[job.phase]||'Getting your video ready.'}</p><div class="progress-reading"><progress max="100" value="${job.progress||0}" aria-label="Video progress"></progress><span>${job.progress||0}%</span></div><p class="mono-note">THE SAME CHAPTERS. THE SAME MUSIC. READY TO GO.</p><div class="hero-actions">${link('/my','BACK TO MY TRENCHBOOK',true)}</div><p class="serif-line small">Your export will be waiting here.</p></div><div class="hero-visual">${book(reader.model,'summary')}</div></section>`,'exporting');
- schedule(async()=>{try{await exportView(await api('/api/me/exports/'+job.id),version)}catch{connectionError('/export/'+job.id)}},1500);
+ if(!job.wrapId){navigate('/my',{replace:true});return}
+ await loadEdition(job.wrapId,!job.wrapId.startsWith('book-'));
+ if(version!==routeVersion)return;
+ history.replaceState(null,'','/watch/'+encodeURIComponent(job.wrapId)+'#summary');
+ watch(false,job);
+ if(job.status==='complete'&&job.options?.amounts)reader.toast('This saved video includes dollar amounts.');
 }
 function connectionError(path){
  present(`<section class="route-error">${stamp}<h1>THE RECORD<br>COULDN’T OPEN.</h1><p class="serif-line">Check your connection and try again. Your saved editions are still here.</p><div class="hero-actions">${link(path,'TRY AGAIN',true)}${link('/my','MY TRENCHBOOK')}</div></section>`,'recovery');
 }
 function schedule(callback,delay){clearTimeout(pollTimer);pollTimer=setTimeout(()=>{if(!document.hidden)void callback();else schedule(callback,delay)},delay)}
 async function route(){
- const version=++routeVersion;clearTimeout(pollTimer);reader.hide();document.querySelectorAll('video').forEach(video=>video.pause());
+ const version=++routeVersion;clearTimeout(pollTimer);$('story-menu').close();videoExport.reset();reader.hide();
  const routePath=location.pathname+location.search;
  if(routePath!==lastRoutePath){window.scrollTo(0,0);lastRoutePath=routePath}
  const parts=location.pathname.split('/').filter(Boolean),page=parts[0]||'home',id=parts[1];
@@ -233,12 +220,11 @@ async function route(){
    const job=await api('/api/me/jobs/'+encodeURIComponent(id));if(version!==routeVersion)return;showJob(job);
    if(active(job))schedule(()=>route(),1800);return;
   }
-  if(page!=='export')clearMedia();
   if(page==='export'){
    if(id==='image'){
     const wrap=new URL(location.href).searchParams.get('wrap');
     navigate(wrap?'/watch/'+encodeURIComponent(wrap)+'#summary':'/my',{replace:true});
-   }else await exportView(await api('/api/me/exports/'+encodeURIComponent(id)),version);
+   }else await openSavedVideo(id,version);
    return;
   }
   if(['sample','ready','watch','finale','share'].includes(page)&&id){
@@ -266,11 +252,50 @@ $('watch-back').addEventListener('click',()=>{
 });
 $('save-video').addEventListener('click',saveVideo);
 $('watch-receipt').addEventListener('click',()=>reader.receipt());
-$('watch-more').addEventListener('click',()=>{reader.pause();$('story-menu').showModal()});
+let previewRequest;
+$('watch-more').addEventListener('click',()=>{
+ reader.pause();
+ $('saved-video-tools').hidden=!videoExport.ready||reader.cards[reader.index]?.kind!=='summary';
+ $('story-menu').showModal();
+});
+$('preview-video').addEventListener('click',async()=>{
+ const button=$('preview-video'),player=$('saved-video'),job=videoExport.ready;
+ if(!job||button.disabled)return;
+ const request=previewRequest=new AbortController();
+ button.disabled=true;button.textContent='Loading video…';
+ try{
+  const file=await videoExport.fetchFile(job,request.signal);
+  if(request.signal.aborted||job!==videoExport.ready)return;
+  player.src=URL.createObjectURL(file);player.hidden=false;button.hidden=true;
+  player.focus();
+  await player.play().catch(()=>{}); // Native controls also work when autoplay is blocked.
+ }catch{
+  if(!request.signal.aborted){button.disabled=false;button.textContent='Retry preview'}
+ }
+});
+$('story-menu').addEventListener('close',()=>{
+ previewRequest?.abort();
+ const player=$('saved-video'),button=$('preview-video');
+ if(player.hasAttribute('src')){
+  player.pause();URL.revokeObjectURL(player.src);player.removeAttribute('src');player.load();
+ }
+ player.hidden=true;button.hidden=false;button.disabled=false;button.textContent='Preview video';
+});
+$('copy-video-caption').addEventListener('click',async()=>{
+ const job=videoExport.ready;
+ if(!job)return;
+ const handle=job.options?.handle&&reader.model.profile.handle;
+ const caption=(handle?handle+' · ':'')+'My year in the trenches. Class of ’26 #Trenchbook';
+ try{await navigator.clipboard.writeText(caption);$('story-menu').close();reader.toast('Caption copied')}
+ catch{window.prompt('Copy your caption',caption)}
+});
 $('menu-moments').addEventListener('click',()=>{$('story-menu').close();reader.openMoments()});
 $('menu-about').addEventListener('click',()=>{$('story-menu').close();reader.receipt(true)});
 $('menu-motion').addEventListener('click',()=>{reader.setOptions({motion:!reader.options.motion});$('story-menu').close();watch()});
-document.addEventListener('story-preferences',()=>{void persistPreferences().catch(()=>reader.toast('Your changes couldn’t save. Please retry.'))});
+document.addEventListener('story-preferences',()=>{
+ if(me&&reader.model)videoExport.resume(reader.snapshot,me.exports);
+ void persistPreferences().catch(()=>reader.toast('Your changes couldn’t save. Please retry.'));
+});
 $('library-dialog').addEventListener('close',()=>$('open-archive')?.focus({preventScroll:true}));
 $('journey-account').append($('account-controls'));
 $('journey-date').textContent=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(new Date()).toUpperCase();
@@ -286,5 +311,5 @@ void startAuthentication({
    await route();
   }catch{connectionError('/my')}
  },
- onSignedOut(){++routeVersion;++loadVersion;clearTimeout(pollTimer);reader.clear();clearMedia();me=null;account={};currentId=null;lastPreferences=null;hideYearbook();$('journey-shell').hidden=true;$('watch-navigation').hidden=true;document.body.classList.remove('journey-watching');if(publicPage(location.pathname))void route()}
+ onSignedOut(){++routeVersion;++loadVersion;clearTimeout(pollTimer);reader.clear();videoExport.reset();me=null;account={};currentId=null;lastPreferences=null;hideYearbook();$('journey-shell').hidden=true;$('watch-navigation').hidden=true;document.body.classList.remove('journey-watching');if(publicPage(location.pathname))void route()}
 });
