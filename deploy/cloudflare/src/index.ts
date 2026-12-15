@@ -5,6 +5,7 @@ import {authCsp,backendRequest,clerkPrincipal,isPrivateRoute,localBackend,public
 import {containerReleaseLabels,reconcileContainerImage} from './container-lifecycle.mjs';
 import {recoveryCommand} from './recovery.mjs';
 import {directoryCache} from './yearbook.mjs';
+import {browserMetric,savedJobMetric} from './metrics.mjs';
 import {publicPage} from '../../../web/entry-route.js';
 import publicHtml from '../../../web/index.html?raw';
 import previewJpeg from '../../../web/assets/social/trenchbook-class-of-2026-v2.jpg?inline';
@@ -74,7 +75,12 @@ export class StateGateway extends WorkerEntrypoint<Env> {
       if (!request.headers.has('Content-Length') || !Number.isSafeInteger(length) || length < 0 || length > MAX_FILE) {
         return json({ error: 'Invalid durable file size' }, 413);
       }
-      await this.env.STATE.put(STATE_PREFIX + key, request.body);
+      // Keep large uploads streaming. Only buffer small job records, and
+      // pass a known-length body to R2 before counting their transitions.
+      const job = /^\.cache\/ingestion-jobs\/[a-f0-9-]{36}\.json$/.test(key) && length <= 256*1024
+        ? await request.arrayBuffer() : null;
+      await this.env.STATE.put(STATE_PREFIX + key, job ?? request.body);
+      if (job) this.ctx.waitUntil(savedJobMetric(new Response(job)));
       return new Response(null, { status: 204 });
     }
     return new Response(null, { status: 405 });
@@ -185,6 +191,7 @@ export default {
     const url = new URL(request.url);
     const clerk = usesClerk(env);
     if (!clerk) return json({error:'Authentication is not configured'},503);
+    if (url.pathname === '/_visit') return browserMetric(request,false);
     if (url.pathname === '/api/auth/config') {
       try { return json({...publicAuthConfig(env),release:env.CF_VERSION_METADATA?.id||null}); }
       catch { return json({error:'Authentication is not configured'},503); }
@@ -201,6 +208,7 @@ export default {
       catch { return json({error:'Please sign in again'},401); }
       if (!principal) return json({error:'Sign in with X to continue'},401);
     }
+    if (url.pathname === '/api/me/event') return browserMetric(request,!!principal);
     if (url.pathname === '/api/auth/session') return json({authenticated:true,...principal});
     if (requiresAdmin(url.pathname,request.method) && !principal?.isAdmin) return json({error:'Administrator access required'},403);
     if (!['GET','HEAD','POST'].includes(request.method)) return json({error:'Method not allowed'},405);

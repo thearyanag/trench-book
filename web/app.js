@@ -29,6 +29,19 @@ let profiles=[],draftSelection=new Set(),toastTimer,requestToken=0;
 const sceneMotion=createSceneMotion($('card-frame'),{enabled:()=>state.motion&&!reducedMotion.matches&&state.mode==='story'});
 const selectedCards=()=>recapSelection(state.wrap.cards.filter(c=>state.selected.has(c.id)));
 const currentCard=()=>selectedCards()[state.index];
+let trackRecap=()=>{}, trackAction=()=>{};
+// Content blockers and telemetry failures must never block the reader.
+import('./metrics.js').then(metrics=>{
+ trackAction=metrics.trackAction;
+ trackRecap=metrics.recapTracker(trackAction);
+ metrics.trackPage();
+ updateRecapView();
+}).catch(()=>{});
+function updateRecapView(){
+ trackRecap(!!state.wrap?.id?.startsWith('book-')&&!$('workspace').hidden&&
+  !$('recap-actions').hidden&&document.body.classList.contains('journey-watching'),!document.hidden);
+}
+document.addEventListener('visibilitychange',updateRecapView);
 const desk=$('workspace');
 const finePointer=matchMedia('(min-width:761px) and (hover:hover) and (pointer:fine)');
 function deskLight(card){
@@ -96,6 +109,7 @@ function render(animate=false,direction=1){
  $('watch-back').setAttribute('aria-label',finale?'Previous card':'Back to class');
  $('workspace').classList.toggle('at-recap',finale);
  $('recap-actions').hidden=!finale;
+ updateRecapView();
  $('watch-receipt').hidden=finale;
  $('previous').disabled=state.index===0;
  $('next').disabled=finale;
@@ -260,6 +274,7 @@ function download(file){
 }
 shareButton.addEventListener('click',async()=>{
  if(!state.wrap||currentCard().kind!=='summary')return;
+ if(state.wrap.id.startsWith('book-'))trackAction('share_click');
  pause();
  const file=recapFile;
  if(!file){
@@ -306,6 +321,7 @@ let resumeMotionOnVisible=false;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){resumeMotionOnVisible=!sceneMotion.isPaused();pause()}else if(resumeMotionOnVisible){sceneMotion.resume();resumeMotionOnVisible=false}});
 window.addEventListener('pagehide',event=>{pause();sceneMotion.clear();if(!event.persisted)music.dispose()});
 function clear(){
+ trackRecap(false);
  ++requestToken;pause();state.wrap=null;state.selected=new Set();
  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
  resetRecap();
@@ -321,9 +337,10 @@ async function mount(model,preferences={}){
  const index=selectedCards().findIndex(c=>c.id===location.hash.slice(1));if(index>=0)state.index=index;
  render();hide();
 }
-function hide(){resetRecap();pause();for(const id of ['workspace','overview','loading','error'])$(id).hidden=true;document.body.classList.remove('focus-mode')}
+function hide(){trackRecap(false);resetRecap();pause();for(const id of ['workspace','overview','loading','error'])$(id).hidden=true;document.body.classList.remove('focus-mode')}
 function show(index=state.index){state.mode='story';state.focus=true;state.index=index;render(true)}
 export const reader={mount,show,hide,clear,play,pause,go,openMoments,receipt,toast,
+ videoDownloaded:()=>trackAction('video_download'),
  get model(){return state.wrap},get cards(){return state.wrap?selectedCards():[]},get index(){return state.index},
  get options(){return sharingOptions()},get snapshot(){return{wrap:state.wrap.id,snapshotId:state.wrap.snapshotId,...sharingOptions(),amounts:false}},
  setOptions(values){Object.assign(state,values);if(values.cards)state.selected=new Set(values.cards);render();hide();savePreferences()}

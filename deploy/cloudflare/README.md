@@ -61,6 +61,26 @@ Verify these paths and persistence on the deployed version before inviting users
   Unsupported scenes, render errors or invalid timing retry with Chromium under
   the same job ID. The completed job records the engine used.
 
+## Trenchbook analytics
+
+Open [Workers Observability](https://dash.cloudflare.com/?to=/:account/workers-and-pages/observability)
+and choose Queries. The saved views are **Trenchbook · Activity**, **Trenchbook · Traffic sources**
+and **Trenchbook · Screen sizes**. The domain Traffic tab covers network requests separately.
+
+- Activity counts events. A page view is one visible browser document load, excluding
+  authentication callbacks. Reloads count again. Browser events may be blocked.
+- The Worker counts saved creation jobs at queued and terminal status writes. This
+  includes jobs that finish after a visitor leaves. Polling adds no events.
+- A recap view counts a visible entry into the summary. Share clicks measure intent.
+  A download counts after the browser receives the full file and initiates the save.
+  Previews and automatic rendering are excluded.
+- To rebuild a query, filter Workers Logs by `$workers.scriptName = baglore` and
+  `tbAnalytics = v1`. Count by `tbEvent`. For source or screen breakdowns filter by
+  `tbEvent = page_view` and group by `tbSource` or `tbScreen` instead.
+  The screen cutoff is 760 CSS pixels. The events use only fixed labels and have
+  no user or wallet identifiers. Structured logs are retained without head sampling.
+  Automatic invocation logs are off and tracing stays at 5%.
+
 ## Build and deploy
 
 Docker must be running to build the image; the deployed service runs entirely on

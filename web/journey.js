@@ -154,6 +154,7 @@ async function persistPreferences(){
 }
 const videoExport=createRecapExport({
  button:$('save-video'),api,authFetch,toast:reader.toast,
+ onDownload:reader.videoDownloaded,
  async prepare(){
   if(reader.cards.reduce((sum,card)=>sum+storyDuration(card.kind),0)>300000)throw Error('Choose fewer moments for a video under five minutes.');
   await persistPreferences();await saveChain;

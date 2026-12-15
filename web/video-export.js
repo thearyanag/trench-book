@@ -17,7 +17,7 @@ export function videoControl(job){
  return {label:job.status==='queued'?'QUEUED':`EXPORTING ${progress}%`,icon:'film-strip',busy:true,progress};
 }
 
-export function createRecapExport({button,api,authFetch,prepare,toast}){
+export function createRecapExport({button,api,authFetch,prepare,toast,onDownload}){
  let current=null,version=0,timer,download,savedJobs=[],attempted=false;
  function paint({label,icon,busy=false,ready=false,progress=0}){
   button.disabled=busy;
@@ -80,6 +80,7 @@ export function createRecapExport({button,api,authFetch,prepare,toast}){
    link.href=url;link.download=job.filename;
    document.body.append(link);link.click();link.remove();
    setTimeout(()=>URL.revokeObjectURL(url),30000);
+   if(job.wrapId?.startsWith('book-'))onDownload?.();
   }catch{
    if(epoch===version)toast('Download failed. Tap Download video to retry.');
   }finally{

@@ -44,6 +44,9 @@ return {
       enabled: true,
       headSamplingRate: 0.1,
       redactQueryString: true,
+      // Retain structured events even for a low-traffic launch. Keep raw
+      // request URLs out of invocation logs and keep traces sampled separately.
+      logs: {enabled: true, headSamplingRate: 1, invocationLogs: false, persist: true},
       traces: { enabled: true, headSamplingRate: 0.05 },
     },
   },
