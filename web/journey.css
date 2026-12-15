@@ -188,9 +188,19 @@ body>.app-header{display:none!important}
 .journey-watching #play-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
 .journey-watching .play-button{width:90px;justify-content:center}
 .watch-actions{display:none}
-.journey-watching .watch-actions{display:flex;flex-direction:column;gap:20px;align-items:center;width:100%}
-.watch-actions>.journey-button{width:100%;font-size:30px;min-height:59px}
-.watch-actions>.journey-link{font-size:15px}
+.journey-watching .watch-actions{display:flex;justify-content:center;align-items:center;width:100%;min-width:0}
+#watch-receipt{
+ min-height:30px;padding:0;white-space:nowrap;font-size:11px;line-height:1.3;letter-spacing:.07em;
+ text-underline-offset:4px;text-decoration-color:#a09d95;
+}
+.watch-credit{
+ display:inline-flex;align-items:center;min-height:30px;white-space:nowrap;
+ font:500 13px/1.2 "Trenchbook Sans",sans-serif;text-decoration:none;color:#bbb7af;
+}
+.watch-credit::before{content:"";width:1px;height:13px;margin:0 17px;background:#67645e}
+.watch-credit b{margin-left:.26em;color:var(--ink);font-weight:710;letter-spacing:-.02em}
+.watch-credit svg{width:12px;height:12px;margin-left:3px;stroke:#c7c3ba;stroke-width:1.7;fill:none}
+.watch-credit:is(:hover,:focus-visible) b{color:var(--emerald)}
 .journey-menu .button{display:flex;width:100%;margin-top:12px;text-decoration:none}
 #saved-video{display:block;max-width:100%;width:100%;height:min(42dvh,420px);background:#000;object-fit:contain}
 #saved-video-tools{border-bottom:1px solid var(--line);padding-bottom:12px}
@@ -214,7 +224,7 @@ body>.app-header{display:none!important}
  .recap-links{gap:10px}
  .recap-links button{font-size:11px;letter-spacing:0}
 }
-#workspace.at-recap .player-controls{display:none}
+#workspace.at-recap :is(.player-controls,.watch-credit){display:none}
 #workspace.at-recap #card-frame{border:0;background:var(--paper)}
 @media(max-width:1023px){
  .journey-watching #workspace{padding-bottom:0}
@@ -324,8 +334,6 @@ body.auth-signed-out #journey-shell,body.auth-signed-out #watch-navigation{displ
  .journey-watching #sound-toggle{top:-47px;right:36px;height:40px;width:37px}
  .journey-watching .story-progress,.journey-watching.focus-mode .story-progress{margin:8px 0 19px;gap:5px;height:4px}
  .journey-watching .player-controls{margin:12px 0}
- .journey-watching .watch-actions{gap:18px}
- .watch-actions>.journey-button{font-size:26px;min-height:53px}.watch-actions>.journey-link{font-size:13px}
  .route-loading,.route-error{padding:60px 15px}
  .route-loading h1,.route-error h1{font-size:65px}
  .flow-error{font-size:14px}
@@ -404,9 +412,6 @@ html,body{overflow-x:clip}
  .journey-watching .story-progress,.journey-watching.focus-mode .story-progress{margin-top:8px;margin-bottom:12px}
  .journey-watching .player-controls{margin:8px 0}
  .journey-watching .player-controls .icon-button{height:32px}
- .journey-watching .watch-actions{gap:12px}
- .watch-actions>.journey-button{min-height:48px;font-size:25px}
- .watch-actions>.journey-link{font-size:13px}
  .journey-watching #sound-toggle{top:-51px}
 }
 .provider-recovery .hero-actions{max-width:100%}
