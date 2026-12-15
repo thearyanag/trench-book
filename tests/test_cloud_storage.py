@@ -3,6 +3,7 @@ import io
 import os
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 from urllib.parse import unquote
@@ -68,6 +69,45 @@ class DurableStorageTests(unittest.TestCase):
                 self.assertEqual(movie.read_bytes(), b'video')
                 atomic_json(root/'.cache/credentials/fomo-session.json', {'rotation': 3})
                 self.assertEqual(json.loads(remote['.cache/credentials/fomo-session.json']), {'rotation': 3})
+
+    def test_restore_overlaps_distinct_keys_and_waits_for_every_page(self):
+        with tempfile.TemporaryDirectory() as temp:
+            files = storage.DurableFiles(temp)
+            first = ['.cache/wraps/a.json', '.cache/wraps/b.json']
+            last = '.cache/wraps/c.json'
+            barrier = threading.Barrier(2, timeout=3)
+            def request(route, **kwargs):
+                if route == '/files':
+                    return json.dumps({'keys': first, 'cursor': 'more'}).encode()
+                if route == '/files?cursor=more':
+                    self.assertTrue(all((files.root / key).is_file() for key in first))
+                    return json.dumps({'keys': [last]}).encode()
+                key = unquote(route.removeprefix('/files/'))
+                if key in first:
+                    barrier.wait()
+                return key.encode()
+            with patch.object(files, 'request', side_effect=request):
+                self.assertEqual(files.restore(), 3)
+            for key in [*first, last]:
+                self.assertEqual((files.root / key).read_text(), key)
+                self.assertEqual((files.root / key).stat().st_mode & 0o777, 0o600)
+
+    def test_restore_rejects_invalid_page_and_propagates_remote_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            files = storage.DurableFiles(temp)
+            page = {'keys': ['.cache/wraps/a.json', '../outside']}
+            with patch.object(files, 'request', return_value=json.dumps(page).encode()) as get:
+                with self.assertRaises(storage.StorageError):
+                    files.restore()
+                get.assert_called_once_with('/files')
+            page['keys'][1] = '.cache/wraps/b.json'
+            def request(route, **kwargs):
+                if route == '/files':
+                    return json.dumps(page).encode()
+                raise storage.StorageError('unavailable')
+            with patch.object(files, 'request', side_effect=request):
+                with self.assertRaisesRegex(storage.StorageError, 'unavailable'):
+                    files.restore()
 
     def test_storage_failure_does_not_publish_replacement_or_erase_old_state(self):
         with tempfile.TemporaryDirectory() as temp:

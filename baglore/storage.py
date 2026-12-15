@@ -12,6 +12,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, build_opener, ProxyHandler
 
+from .concurrency import ordered_map
+
 MAX_FILE = 64 * 1024 * 1024
 _store = None
 
@@ -90,37 +92,42 @@ class DurableFiles:
     def get(self, path):
         key = self.key(path)
         with self.lock:
-            data = self.request("/files/" + quote(key, safe="/"), missing=True)
-            if data is None:
-                return False
-            path = Path(path)
-            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            fd, temporary = tempfile.mkstemp(dir=path.parent)
-            try:
-                with os.fdopen(fd, "wb") as stream:
-                    stream.write(data)
-                os.replace(temporary, path)
-            finally:
-                if os.path.exists(temporary):
-                    os.unlink(temporary)
-            return True
+            return self._download(key)
+
+    def _download(self, key):
+        path = self.root / key
+        data = self.request("/files/" + quote(key, safe="/"), missing=True)
+        if data is None:
+            return False
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd, temporary = tempfile.mkstemp(dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+            os.replace(temporary, path)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+        return True
 
     def restore(self):
-        count, cursor = 0, None
-        while True:
-            query = "?" + urlencode({"cursor": cursor}) if cursor else ""
-            page = json.loads(self.request("/files" + query))
-            for key in page["keys"]:
-                if not allowed(key):
-                    raise StorageError("Invalid file in durable state listing")
-                # Large videos load only when requested; job records restore now.
-                if key.endswith(("/film.mp4", "/poster.jpg")):
-                    continue
-                self.get(self.root / key)
-                count += 1
-            cursor = page.get("cursor")
-            if not cursor:
-                return count
+        # Only restore runs before serving. Hold the normal read/write lock
+        # while up to eight independent, validated paths download per page.
+        with self.lock:
+            count, cursor = 0, None
+            while True:
+                query = "?" + urlencode({"cursor": cursor}) if cursor else ""
+                page = json.loads(self.request("/files" + query))
+                keys = []
+                for key in page["keys"]:
+                    if not allowed(key) or self.key(self.root / key) != key:
+                        raise StorageError("Invalid file in durable state listing")
+                    if not key.endswith(("/film.mp4", "/poster.jpg")):
+                        keys.append(key)
+                count += sum(ordered_map(self._download, keys, workers=8))
+                cursor = page.get("cursor")
+                if not cursor:
+                    return count
 
 
 def configure(root, origin="http://baglore.storage"):

@@ -41,8 +41,10 @@ Verify these paths and persistence on the deployed version before inviting users
   the container environment at startup. No `.env.local` object is stored in R2;
   the file gateway rejects that path. Pump's persisted header profile excludes
   Cookie and Authorization values, which are supplied by the environment.
-- Startup restores saved state with owner-only file permissions. Large video
-  files load when requested. An interrupted job keeps its ID and an explicit
+- Startup checks each page of R2 paths before downloading up to eight files
+  at a time. The server waits for all pages to finish, and restored files
+  retain owner-only permissions. Films and posters load on demand.
+  An interrupted job keeps its ID and an explicit
   retry outcome; collection can reuse persisted source pages. Retries are
   operator initiated, not an automatic replay of potentially costly requests.
 - An export becomes complete only after its film and poster have reached R2.
