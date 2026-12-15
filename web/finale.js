@@ -1,4 +1,5 @@
 import {scrapbook,tilted,reveal,mark,green,red,paper,carbon} from './scrapbook.js';
+import {elapsed} from './scrapbook-history.js';
 import {editionPersonality} from './edition-title.js';
 
 // Only selected chapters can contribute highlights. A price peak isn't a return.
@@ -81,15 +82,21 @@ function featuredFacts(cards,stats,options,{pct,integer,eventDate}){
   if(card.kind==='drawdown'&&hasNumber(v.post_exit_decline))add('AFTER MY EXIT',card.token,pct(-Math.abs(v.post_exit_decline)),'Price drop after selling',-1);
   if(card.kind==='opening-trade'&&v.at)add('FIRST TRADE',card.token,eventDate(v.at).toUpperCase());
   if(card.kind==='top-five')for(const t of card.tokens.slice(0,3))add('WALLET TRADES',t,integer(t.swap_transactions));
+  if(card.kind==='before-graduation')add('BEFORE GRADUATION',card.token,elapsed(v.offsetSeconds));
+  if(card.kind==='early-still-here')add('DAYS OPEN',card.token,integer(v.daysOpen));
+  if(card.kind==='packed-house')add('WALLETS IN 1 MIN',card.token,integer(v.before.wallets));
+  if(card.kind==='where-did-they-go')add('5 MIN · WALLETS',card.token,integer(v.before.wallets)+' → '+integer(v.after.wallets),'Same pool, 30 days apart.');
  }
  const usable=facts.filter((f,i)=>facts.findIndex(other=>(other.token.asset||other.token.label)===(f.token.asset||f.token.label))===i);
  const lead=usable.shift();
  while(results.length<2&&usable.length)results.push(usable.shift());
  const details=[];
+ const collection=find('collection');
+ if(collection)details.push([integer(collection.values.distinct),collection.values.source.toUpperCase()+' · SOLANA TOKENS']);
  if(audience&&hasNumber(audience.values.followers))details.push([integer(audience.values.followers),'FOMO FOLLOWERS']);
  if(seasons?.values.busiest)details.push([integer(seasons.values.busiest.positions),'PEAK MONTH · CLOSES']);
  if(hasNumber(stats.publicCalls))details.push([integer(stats.publicCalls),'PUMP CALLS']);
- if(hasNumber(stats.tokens)&&stats.swaps)details.push([integer(stats.tokens),'TOKENS TRADED']);
+ if(!collection&&hasNumber(stats.tokens)&&stats.swaps)details.push([integer(stats.tokens),'TOKENS TRADED']);
  if(hasNumber(stats.fomoPositions))details.push([integer(stats.fomoPositions),'FOMO POSITIONS']);
  return {lead,results,mutuals,details};
 }

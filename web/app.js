@@ -1,6 +1,7 @@
 import {authFetch} from './auth.js';
 import {renderCard,surfaceFor,esc} from './cards.js';
 import {createSceneMotion,storyDuration} from './motion.js';
+import {historical,historyDescription} from './scrapbook-history.js';
 import {recapSelection} from './recap.js';
 import {createAdaptiveMusic} from './music.js';
 
@@ -157,6 +158,16 @@ function receipt(about=false){
  pause();const card=currentCard(),wrap=state.wrap,financial=['breakthrough','small-position'].includes(card.kind),chart=!!card.chart;
  const editorialNote=about&&wrap.editorial?.status==='curated'?'<h3>How the chapters were chosen</h3><p>Perplexity Decider helped select these chapters from verified moments. Figures and source receipts come from the original records. Headlines use a reviewed copy library.</p>':'';
  $('receipt-title').textContent=about?'About this wrap.':card.title;
+ if(!about&&historical(card.kind)){
+  const v=card.values;
+  let html=`<p>${esc(historyDescription(card))}</p><h3>Where it came from</h3><p>${esc(card.sourceNote)}</p>`;
+  if(card.token)html+=`<p>Solana mint · ${esc(card.token.asset.slice(7))}</p>`;
+  for(const window of [v.before,v.after].filter(Boolean)){
+   html+=`<p>${esc(window.from)} to ${esc(window.toExclusive)} (end excluded) · ${esc(window.wallets)} wallets, ${esc(window.trades)} trades</p>`;
+  }
+  for(const row of card.receipts)html+=`<a href="${esc(row.url)}" target="_blank" rel="noopener noreferrer">${esc(row.label)}${icon('diagonal')}</a>`;
+  $('receipt-content').innerHTML=html;$('receipt-dialog').showModal();return;
+ }
  if(wrap.sourceType==='fomo'||(card.platform==='Fomo'&&card.kind.startsWith('fomo-'))||card.values?.sourceKind==='fomo'){
   let html=`<p>${esc(about?wrap.coverage.note:card.description)}</p><div class="receipt-data"><div><span>Profile</span><strong>${esc(wrap.profile.handle)}</strong></div><div><span>Period</span><strong>${esc(wrap.period.label)}</strong></div><div><span>Source</span><strong>Fomo public API</strong></div><div><span>Network scope</span><strong>${esc(card.network||wrap.coverage.networkLabel)}</strong></div></div>`;
   html+=`<h3>What this card covers</h3><p>${esc(card.sourceNote)}</p><h3>Coverage</h3><p>${esc(wrap.coverage.note)}</p>`+editorialNote;

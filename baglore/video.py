@@ -84,7 +84,7 @@ class VideoExports:
     def _revision(self):
         files=['web/cards.js','web/card-copy.js','web/fomo-cards.js','web/motion.js','web/music.js',
                'web/recap.js','web/finale.js','web/edition-title.js','web/scrapbook.js','web/scrapbook-pages.js',
-               'web/scrapbook-activity.js','web/scrapbook-trades.js',
+               'web/scrapbook-activity.js','web/scrapbook-trades.js','web/scrapbook-history.js',
                'web/video-plan.js','web/render-video.html','web/render-video.js',
                'scripts/render_wrap_video.mjs','baglore/video.py','package-lock.json','web/assets/music/baglore-groove/manifest.json']
         files+=['web/assets/fonts/BarlowCondensed-ExtraBold.ttf','web/assets/fonts/DM-Sans.ttf',

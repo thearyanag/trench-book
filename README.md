@@ -124,6 +124,16 @@ For production, supply initial credentials through the deployment secret manager
 
 ## Perplexity editorial selection
 
+During editorial generation, `baglore/history_cards.py` adds up to five historical Solana candidates before the first review. The editor scores these alongside the existing moments. They are never guaranteed a slot. A wallet buy and a Fomo position opening are different records. A Fomo timestamp describes the opening reported by Fomo. It does not establish a specific onchain execution.
+
+- **Before Graduation** compares a dated entry with the exact mint's CoinGecko launchpad completion during the reporting period. The Fomo comparison skips openings less than a minute from graduation.
+- **Early. Still Here.** requires an entry within an hour of graduation and at least seven days open by the dated snapshot. A wallet needs an exact open episode and positive closing balance. An active Fomo position must have a buy, positive quantity and no reported sale or transfer.
+- **Packed House** requires at least 50 unique trading addresses in one pool during the minute preceding an entry.
+- **Where Did They Go?** compares five minutes before an entry with the same pool and window 30 days later. The first count must be at least 50 and the second positive and at most half the first. Counts describe activity in two windows, without tracking retention.
+- **The Collection** counts once-only and repeat mints for the source with more distinct tokens, using at least three mints. It counts wallet buy transactions or Fomo positions with opening swaps, never the sum of the two sources.
+
+CoinGecko enrichment uses the existing per-wrap budget and shared rate limiter. Metadata covers at most 720 mints in batches of 30. Pool activity samples up to four mints, prioritizing a graduation-adjacent entry and frequently revisited tokens. Wallet samples require the actual execution pool. Fomo samples use an identified pool for market context. Each window requires a terminal cursor within four pages. Failed or incomplete windows omit the affected comparison. No live feed is needed.
+
 The chosen model is pinned to `pplx-decider-v1.3` at `https://api.perplexity.ai/v1/decisions`. Configure `PERPLEXITY_API_KEY` in the owner-only `.env.local` or server environment. No key is sent to the browser, model state, cache, command arguments or errors.
 
 ```sh

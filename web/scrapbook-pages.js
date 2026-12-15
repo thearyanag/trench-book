@@ -1,5 +1,6 @@
 import {tradePage} from './scrapbook-trades.js';
 import {activityPage} from './scrapbook-activity.js';
+import {historical,historyPage} from './scrapbook-history.js';
 import {positiveInk,negativeInk,carbon,green,mark,paper,red,reveal,scrapbook,tilted} from './scrapbook.js';
 import {cardHeadline} from './card-copy.js';
 import {hasNumber} from './finale.js';
@@ -174,7 +175,7 @@ export function renderScrapbookPage(card,wrap,state,h){
   case 'fomo-position':case 'fomo-thesis':case 'thesis':case 'best-call':
   case 'breakthrough':case 'small-position':case 'clean-exit':case 'drawdown':case 'ran-after':
    body=tradePage(card,wrap,state,p,h);break;
-  default:body=activityPage(card,wrap,state,p,h);
+  default:body=historical(card.kind)?historyPage(card,wrap,state,p,h):activityPage(card,wrap,state,p,h);
  }
  const fomo=wrap.sourceType==='fomo'||card.kind.startsWith('fomo-')||['thesis','reciprocal'].includes(card.kind);
  const source=card.sourceLabel||(fomo?'FOMO':card.kind==='best-call'?'PUMP':'SOLANA');

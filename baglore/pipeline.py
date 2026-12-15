@@ -18,6 +18,7 @@ from .concurrency import Timeline
 from .enrich import enrich
 from .fomo_session import FomoSession
 from .identity import profile_reference, public_pump_profile, solana_address
+from .history_cards import historical_cards
 from .ingest import CoinGecko, FetchError, coingecko_key, fetch_dataset
 from .social import SOCIAL_GATES, SocialClient, atomic_json, collect_fomo, collect_pump, now
 from .viewmodels import build_wrap
@@ -123,7 +124,7 @@ def _collect(root, options, progress, timing, env_file=None):
 
 
 def _generate(root, options, progress, env_file=None):
-    timing=Timeline();wallet=None
+    timing=Timeline();wallet=report=None
     progress(phase='resolving',progress=3)
     pump,fomo,dataset,address,clients,resolution=_collect(root,options,progress,timing,env_file)
     if address:
@@ -163,7 +164,22 @@ def _generate(root, options, progress, env_file=None):
     if dataset and dataset['coverage'].get('closing_snapshot_unavailable'):
         model['coverage']['closingSnapshotAvailable']=False
         model['coverage']['note']+=' No dated closing balance was available; unsupported inventory and financial moments remain excluded.'
-    if options['editorial']:model=bounded_candidates(model)
+    history = None
+    if options['editorial']:
+        with timing.span('historical-moments'):
+            cg=clients.get('coingecko')
+            if cg is None and fomo:
+                try:
+                    key=coingecko_key(Path(env_file) if env_file else root/'.env.local')
+                except FetchError:
+                    # A Fomo-only wrap can still tell its non-market stories.
+                    key=None
+                if key:
+                    cg=clients['coingecko']=CoinGecko(key,root/'.cache/coingecko',options['budgets']['coingecko'],options['refresh'])
+            additions,history=historical_cards(model,cg,report=report,dataset=dataset,fomo=fomo)
+            summary=next(i for i,c in enumerate(model['cards']) if c['id']=='summary')
+            model['cards'][summary:summary]=additions
+        model=bounded_candidates(model)
     from .artwork import cache_fomo_artwork, cache_wallet_artwork
     artwork={}
     with timing.span('artwork'):
@@ -172,6 +188,7 @@ def _generate(root, options, progress, env_file=None):
     ingestion={key:{'requests':client.requests,'cacheHits':getattr(client,'hits',0)} for key,client in clients.items()}
     model['generation']={'snapshotAt':now(),'inputs':identity,'ingestion':ingestion,'resolution':resolution,
                          'sourceScope':'One selected Solana wallet ledger; public profile results retain their own source.'}
+    if history is not None:model['generation']['historicalMoments']=history
     progress(phase='editing',progress=88)
     editorial={'status':'disabled','requests':0}
     if options['editorial']:

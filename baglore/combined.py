@@ -179,12 +179,14 @@ def build_combined_wrap(wallet, pump=None, fomo=None, *, slug=None, metadata=Non
 
 def bounded_candidates(model):
     """Fit real card text and questions before spending on a decision request."""
-    from .editorial import candidate_state,questions_for,MODEL,MAX_BYTES,assemble
+    from .editorial import candidate_state,questions_for,MODEL,MAX_BYTES,MAX_CANDIDATES,assemble,editorial_cards
+    from .history_cards import KINDS
     result=deepcopy(model);omitted=0
-    protected={'cover','summary','moment-7','fomo-thesis','fomo-reciprocal','fomo-audience','fomo-toughest'}
+    protected={'cover','summary','moment-7','fomo-thesis','fomo-reciprocal','fomo-audience','fomo-toughest',*KINDS}
     while True:
-        payload={'model':MODEL,'state':candidate_state(result),'questions':questions_for(result)}
-        if len(json.dumps(payload,ensure_ascii=False).encode())<=MAX_BYTES-1000:break
+        if len(editorial_cards(result))<=MAX_CANDIDATES:
+            payload={'model':MODEL,'state':candidate_state(result),'questions':questions_for(result)}
+            if len(json.dumps(payload,ensure_ascii=False).encode())<=MAX_BYTES-1000:break
         alternate=next((c for c in reversed(result['cards']) if c['id'] not in protected and
                         c['id'].startswith(('fomo-returning-','fomo-thesis-','fomo-gain-','fomo-loss-'))),None)
         remove=alternate or next((c for c in reversed(result['cards']) if c['id'] not in protected and c['kind'] != 'special-edition' and c['id'] not in result['defaultSelection']),None)

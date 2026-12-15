@@ -8,10 +8,16 @@ import re
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 from .identity import solana_address
+from .history_cards import DAY, KINDS as HISTORY_KINDS
 
 FALLBACK_POLICY = 'supported-facts-v1'
 MAX_FALLBACK_CARDS = 8
 HEADLINES = {
+    'before-graduation': ['BEFORE', 'GRADUATION.'],
+    'early-still-here': ['EARLY IN.', 'STILL OPEN.'],
+    'packed-house': ['A BUSY', 'MINUTE.'],
+    'where-did-they-go': ['A QUIETER', 'ROOM.'],
+    'collection': ['YOUR TOKEN', 'LINEUP.'],
     'fomo-audience': ['YOUR FOMO', 'PROFILE.', 'ON RECORD.'],
     'fomo-thesis': ['YOUR WORDS.', 'ON RECORD.'],
     'thesis': ['YOUR WORDS.', 'ON RECORD.'],
@@ -85,6 +91,42 @@ def headline(card):
     return HEADLINES[card['kind']]
 
 
+def history_supported(card, begin, end):
+    kind, v = card['kind'], card['values']
+    if v['source'] not in ('Fomo','Wallet') or card['platform'] != v['source']:
+        return False
+    if kind == 'collection':
+        return (all(count(v[key]) for key in ('distinct','once','repeat','entries'))
+                and v['distinct'] == v['once'] + v['repeat'] >= 3
+                and v['entries'] >= v['once'] + 2*v['repeat'])
+    at = timestamp(v['entryAt'])
+    if (not token(card.get('token')) or card['token']['asset'] != v['asset']
+            or not solana_address(v['pool']) or not begin <= at < end
+            or timestamp(card['receipts'][0]['at']) != at or len(card['receipts']) < 2
+            or card['receipts'][1]['url'] != 'https://www.geckoterminal.com/solana/pools/'+v['pool']):
+        return False
+    if kind in ('before-graduation','early-still-here'):
+        grad = timestamp(v['graduatedAt'])
+        if not begin <= grad < end or at-grad != v['offsetSeconds']:
+            return False
+        if v['source']=='Fomo' and abs(at-grad)<60:
+            return False
+        if kind == 'before-graduation':
+            return at < grad
+        snapshot = timestamp(v['openAt'])
+        return (abs(at-grad)<=3600 and grad<=snapshot<=end
+                and count(v['daysOpen']) and (snapshot-at)//DAY == v['daysOpen'] >= 7)
+    def window(row, stop, duration):
+        return (begin <= timestamp(row['from']) == stop-duration and timestamp(row['toExclusive']) == stop <= end
+                and count(row['trades']) and count(row['wallets']) and row['trades'] >= row['wallets'] > 0)
+    if v['before']['wallets'] < 50:
+        return False
+    if kind == 'packed-house':
+        return window(v['before'],at,60)
+    return (window(v['before'],at,300) and window(v['after'],at+30*DAY,300)
+            and 2*v['after']['wallets'] <= v['before']['wallets'])
+
+
 def supported(card, model):
     """Check known fact shapes and arithmetic; narrative/price-counterfactual cards are excluded."""
     try:
@@ -100,6 +142,8 @@ def supported(card, model):
                     and all(count(n) and 0 <= int(h) < 24 for h, n in v['hourly_swap_transactions'].items())
                     and {h:n for h,n in v['hourly_swap_transactions'].items() if n} == dict(actual))
         if not receipts(card): return False
+        if kind in HISTORY_KINDS:
+            return history_supported(card, begin, end)
         if kind == 'fomo-audience':
             return (count(v['followers']) and count(v['following']) and timestamp(v['observedAt']) > 0
                     and (v.get('rank') is None or count(v['rank']) and v['rank'] > 0))
@@ -169,6 +213,9 @@ def build(model, decisions, threshold):
     pick('conviction', lambda c:number(c['values']['holding_seconds_in_period']))
     pick('soulmate', lambda c:c['values']['swap_transactions'])
     pick('fomo-seasons'); pick('hours')
+    for card in sorted((c for c in eligible if c['kind'] in HISTORY_KINDS),
+                       key=lambda c: records[c['id']]['fit'], reverse=True):
+        add(card)
     if not selected:
         raise EditorialError('insufficient-supported-cards', 'There are not enough supported moments for a fallback story. Add another source or try a different period.')
     result = deepcopy(model); by_id = {c['id']:c for c in result['cards']}

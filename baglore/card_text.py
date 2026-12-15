@@ -13,7 +13,7 @@ def renderer_version():
     return hashlib.sha256(b''.join((ROOT / p).read_bytes() for p in
         ('web/cards.js', 'web/finale.js', 'web/edition-title.js', 'web/fomo-cards.js', 'web/card-copy.js',
          'web/scrapbook.js', 'web/scrapbook-pages.js', 'web/scrapbook-activity.js',
-         'web/scrapbook-trades.js', 'scripts/card_text.mjs'))).hexdigest()
+         'web/scrapbook-trades.js', 'web/scrapbook-history.js', 'scripts/card_text.mjs'))).hexdigest()
 
 
 @lru_cache(maxsize=64)

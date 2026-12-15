@@ -77,7 +77,7 @@ def cache_fomo_artwork(source, model, web):
                 visit(value)
     visit(model["cards"])
     sources = {}
-    for row in source["closedPositions"] + list(source["details"].values()):
+    for row in source["closedPositions"] + source.get("activePositions", []) + list(source["details"].values()):
         info = token(row["trade"])
         url = row["trade"].get("tokenMetadata", {}).get("imageLargeUrl")
         if info and url and info["asset"] in needed:

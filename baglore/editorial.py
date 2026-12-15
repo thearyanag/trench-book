@@ -29,6 +29,11 @@ SUPPORT_THRESHOLD = .8
 
 # The model returns these IDs, never authored prose or substituted numbers.
 COPY = {
+    "before-graduation": {"early": ["Ahead of", "the bell."]},
+    "early-still-here": {"open": ["Early in.", "Still open."]},
+    "packed-house": {"crowd": ["A busy", "minute."]},
+    "where-did-they-go": {"quiet": ["A quieter", "room."]},
+    "collection": {"count": ["Your token", "lineup."]},
     "cover": {"chapter": ["Your trades.", "Your people.", "Your year on record."]},
     "summary": {"recap": ["Your bags.", "Your moments.", "Your year on record."]},
     "fomo-position:gain": {"chapter": ["A position", "worth", "remembering."], "hit": ["This one", "earned its", "chapter."]},
@@ -257,6 +262,9 @@ def position_facts(card):
 def fact_ids(card):
     ids = {p["id"] for p in position_facts(card)}
     values=card['values']
+    if card['kind'] in ('before-graduation','early-still-here','packed-house','where-did-they-go'):
+        ids.add('entry:'+values['asset']+':'+values['entryAt'])
+        if values.get('positionId'):ids.add(values['positionId'])
     if card['kind'] in ('breakthrough','small-position'):
         ids.add('wallet-result:'+str(values.get('asset'))+':'+str(values.get('realized_pnl_usd_gross')))
     if card['kind']=='soulmate':

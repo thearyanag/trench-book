@@ -1,6 +1,7 @@
 import {renderScrapbookPage} from './scrapbook-pages.js';
 import {renderFinale} from './finale.js';
 import {describeFomoCard} from './fomo-cards.js';
+import {historical,historyDescription} from './scrapbook-history.js';
 
 const obsidian={bg:'#09090B',ink:'#F2EFE9',soft:'#9A968E',gain:'#00E878',loss:'#FF5252',panel:'#141418',tableBg:'#141418',tableInk:'#F2EFE9',accent:'#00E878'};
 const bone={bg:'#F2EFE9',ink:'#09090B',soft:'#5B5750',gain:'#007A40',loss:'#C81E1E',panel:'#E7E2D8',tableBg:'#FFFFFF',tableInk:'#09090B',accent:'#09090B'};
@@ -50,6 +51,7 @@ function thesisHeadline(lines){
 }
 
 export function describeCard(card,wrap,state){
+ if(historical(card.kind))return historyDescription(card);
  if(card.kind==='special-edition'){
   const v=card.values,caption=card.specialEdition?.caption||card.description;
   if(v.reportedPnl!=null)return `${caption} ${money(v.reportedPnl,state.amounts,true)} · Fomo-reported position result.`;
