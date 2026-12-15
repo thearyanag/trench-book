@@ -15,10 +15,11 @@ Verify these paths and persistence on the deployed version before inviting users
 - A Worker terminates HTTPS and validates Clerk production session tokens for
   API requests. The sign-in shell is public. Shared Basic credentials cannot
   authenticate. Ingestion and `/__ops/*` require an explicit admin user ID.
-- HTML, JavaScript, CSS, artwork and audio are currently served from the Python
-  container, alongside JSON APIs. Frontend and backend share a deployment and
-  startup lifecycle. Moving static files to Cloudflare Workers Static Assets
-  can separate that lifecycle without changing hosting providers or API origin.
+- The Worker serves the public cover and class HTML and the versioned social
+  image directly. Link previews can load while the Python container is asleep.
+  Other HTML, JavaScript, CSS, artwork and audio are served from the container
+  alongside the app APIs. Keep the image import and path in `src/index.ts`
+  aligned with the image URLs in `web/index.html` when changing the preview.
 - One fixed Durable Object coordinates the dedicated credential owner's backend.
   Visitors cannot select instance IDs or create extra containers. It starts a
   `standard-2` Linux container on demand and stops it after two idle minutes.

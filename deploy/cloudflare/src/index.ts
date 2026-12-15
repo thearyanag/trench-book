@@ -1,12 +1,33 @@
+/// <reference types="vite/client" />
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { allowedFile, MAX_FILE, STATE_PREFIX } from './policy.mjs';
 import {authCsp,backendRequest,clerkPrincipal,isPrivateRoute,localBackend,publicAuthConfig,requiresAdmin,usesClerk} from './clerk-auth.mjs';
 import {containerReleaseLabels,reconcileContainerImage} from './container-lifecycle.mjs';
 import {recoveryCommand} from './recovery.mjs';
 import {directoryCache} from './yearbook.mjs';
+import {publicPage} from '../../../web/entry-route.js';
+import publicHtml from '../../../web/index.html?raw';
+import previewJpeg from '../../../web/assets/social/trenchbook-class-of-2026-v2.jpg?inline';
 
 const PORT = 8080;
 const yearbook = directoryCache();
+const previewPath = '/assets/social/trenchbook-class-of-2026-v2.jpg';
+let previewBytes: Uint8Array<ArrayBuffer> | undefined;
+
+// Link crawlers need the HTML and picture even while the Python app is restoring state.
+function publicAsset(path: string, method: string): Response | null {
+  if (method !== 'GET' && method !== 'HEAD') return null;
+  if (publicPage(path)) {
+    return new Response(method === 'HEAD' ? null : publicHtml, {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+  if (path !== previewPath) return null;
+  previewBytes ??= Uint8Array.from(atob(previewJpeg.split(',')[1]), char => char.charCodeAt(0));
+  return new Response(method === 'HEAD' ? null : previewBytes, {
+    headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' },
+  });
+}
 const IDLE_MS = 2 * 60_000;
 function containerEnv(env: Env, origin: string, versionId = ''): Record<string, string> {
   return {
@@ -184,14 +205,17 @@ export default {
     if (requiresAdmin(url.pathname,request.method) && !principal?.isAdmin) return json({error:'Administrator access required'},403);
     if (!['GET','HEAD','POST'].includes(request.method)) return json({error:'Method not allowed'},405);
     try {
+      const asset = publicAsset(url.pathname, request.method);
       const trusted = backendRequest(request,principal,env.USER_GENERATION_ENABLED==='1',env.CF_VERSION_METADATA?.id||'');
       const local = localBackend(trusted,env);
       let forwarded = trusted;
       if (['/sign-in','/sign-up','/sso-callback'].includes(url.pathname)) {
         url.pathname='/';forwarded=new Request(url,trusted);
       }
-      const response = local ? await fetch(local) : await env.BACKEND.getByName('credential-owner-v1').fetch(forwarded);
+      const response = asset ??
+        (local ? await fetch(local) : await env.BACKEND.getByName('credential-owner-v1').fetch(forwarded));
       const protectedResponse = new Response(response.body,response);
+      protectedResponse.headers.set('X-Content-Type-Options','nosniff');
       protectedResponse.headers.set('Content-Security-Policy',authCsp(env));
       protectedResponse.headers.set('Referrer-Policy','strict-origin-when-cross-origin');
       if(env.CF_VERSION_METADATA?.id)protectedResponse.headers.set('X-Trenchbook-Worker-Version',env.CF_VERSION_METADATA.id);
