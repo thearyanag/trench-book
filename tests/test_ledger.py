@@ -10,6 +10,7 @@ from baglore.common import dec, stamp
 from baglore.ledger import build_ledger
 from baglore.normalize import normalize
 from baglore.prices import Prices
+from baglore.viewmodels import build_wrap
 
 ROOT=Path(__file__).resolve().parents[1]
 W="wallet-one";C="solana:CASH";A="solana:AAA";B="solana:BBB"
@@ -278,12 +279,17 @@ class StoryEvidenceTests(unittest.TestCase):
         d["period"]["to"]="2026-01-01T00:00:02Z"
         d["equity_samples"]=[{"at":T+i,"equity_usd":v} for i,v in enumerate([100,80,200])]
         d["external_flows"]=[{"at":T+2,"usd":120}]
+        def title_stats():
+            return build_wrap(analyze(d),d,'fixture','Fixture')['stats']
+        self.assertNotIn("recoveredDrawdown",title_stats())
         self.assertFalse(card(analyze(d),21)["eligible"])
         d["equity_samples"].append({"at":T+3,"equity_usd":240})
         d["period"]["to"]="2026-01-01T00:00:03Z"
         self.assertTrue(card(analyze(d),21)["eligible"])
+        self.assertIs(title_stats()["recoveredDrawdown"],True)
         d["coverage"]["native_flows_complete"]=False
         self.assertFalse(card(analyze(d),21)["eligible"])
+        self.assertNotIn("recoveredDrawdown",title_stats())
 
     def test_equity_marks_must_cover_the_requested_period(self):
         d=dataset();d["coverage"].update(native_flows_complete=True,equity_complete=True)

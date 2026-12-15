@@ -1,5 +1,5 @@
 import {scrapbook,tilted,reveal,mark,green,red,paper,carbon} from './scrapbook.js';
-import {editionTitle} from './edition-title.js';
+import {editionPersonality} from './edition-title.js';
 
 // Only selected chapters can contribute highlights. A price peak isn't a return.
 export const hasNumber=n=>n!=null&&String(n).trim()!==''&&Number.isFinite(Number(n));
@@ -26,27 +26,31 @@ function positionRows(cards){
    &&Math.sign(Number(p.returnRatio))===Math.sign(Number(p.reportedPnl)));
 }
 
-function featuredFacts(cards,stats,options,{pct,duration,integer,eventDate}){
+function recapTitle(cards,stats,integer){
+ const {title,card}=editionPersonality(cards,stats);
+ let subtitle='My year in the trenches.';
+ switch(title){
+  case 'The Lifer':case 'The Believer':
+   subtitle=`${Math.floor(card.values.holding_seconds_in_period/86400)} days in ${card.token.label}.`;
+   break;
+  case 'The Loyalist':subtitle=`${integer(card.values.active_days)} days trading ${card.token.label}.`;break;
+  case 'The Regular':subtitle=`Back to ${card.token.label} for more.`;break;
+  case 'The Caller':subtitle='My calls, on record.';break;
+  case 'The Voice':subtitle='My thesis got a reaction.';break;
+  case 'The Connector':subtitle='Familiar faces on Fomo.';break;
+  case 'The Night Owl':subtitle='Most of my trades came at night.';break;
+  case 'The Explorer':subtitle='Always another ticker to meet.';break;
+  case 'The Comeback Kid':subtitle='Back to my high point.';break;
+ }
+ return {title:(title.toUpperCase()+'.').split(' '),subtitle};
+}
+
+function featuredFacts(cards,stats,options,{pct,integer,eventDate}){
  const find=kind=>cards.find(c=>c.kind===kind);
- const hold=find('conviction'),call=find('best-call'),social=find('fomo-people')||find('reciprocal');
+ const call=find('best-call'),social=find('fomo-people')||find('reciprocal');
  const mutuals=(social?.values.profiles||[]).filter(p=>p.handle).slice(0,3);
  const repeat=find('fomo-repeat')||find('fomo-returning')||find('returning');
  const soulmate=find('soulmate'),audience=find('fomo-audience'),seasons=find('fomo-seasons');
- const holdTime=hold?.values.holding_seconds_in_period,days=Math.floor(holdTime/86400);
- const title=(editionTitle(cards).toUpperCase()+'.').split(' ');
- let subtitle='My year in the trenches.';
- if(hold?.token&&holdTime>0){
-  subtitle=`${days>=1?days+(days===1?' day':' days'):duration(holdTime)} in ${hold.token.label}.`;
- }else if(repeat?.token){
-  subtitle=audience?.values.rank?`Top ${integer(audience.values.rank)} on Fomo, all time.`:'Back for another round.';
- }else if(soulmate?.token&&hasNumber(soulmate.values.active_days)){
-  const days=soulmate.values.active_days;
-  subtitle=`${integer(days)} ${Number(days)===1?'day':'days'} trading ${soulmate.token.label}.`;
- }else if(call&&title[1]==='CALLER.'){
-  subtitle='My calls, on record.';
- }else if(audience?.values.rank){
-  subtitle=`Top ${audience.values.rank} on Fomo, all time.`;
- }
 
  const positions=positionRows(cards);
  const results=[];
@@ -87,14 +91,15 @@ function featuredFacts(cards,stats,options,{pct,duration,integer,eventDate}){
  if(hasNumber(stats.publicCalls))details.push([integer(stats.publicCalls),'PUMP CALLS']);
  if(hasNumber(stats.tokens)&&stats.swaps)details.push([integer(stats.tokens),'TOKENS TRADED']);
  if(hasNumber(stats.fomoPositions))details.push([integer(stats.fomoPositions),'FOMO POSITIONS']);
- return {title,subtitle,lead,results,mutuals,details};
+ return {lead,results,mutuals,details};
 }
 
 export function renderFinale(wrap,cards,state,h){
  const {integer,tokenLogo}=h;
  const p=scrapbook(wrap,'summary',h);
  const {mono,display,italic,variant,print,line,scrap}=p;
- const {title,subtitle,lead,results,mutuals,details}=featuredFacts(cards,wrap.stats,state,h);
+ const {title,subtitle}=recapTitle(cards,wrap.stats,integer);
+ const {lead,results,mutuals,details}=featuredFacts(cards,wrap.stats,state,h);
  const cover=cards.find(c=>c.kind==='cover');
  const stats=wrap.sourceType==='fomo'?
   [[wrap.stats.positions,'POSITIONS'],[wrap.stats.tokens,'TOKENS']]:
@@ -108,7 +113,7 @@ export function renderFinale(wrap,cards,state,h){
    +'<image href="/assets/art/core/oracle.png" x="309" y="106" width="179" height="230" preserveAspectRatio="xMidYMid slice"/>')
    +p.tape(340,83,113,7),variant*4,398,221);
  let body=photo+mark('star',443,342,48,48,red,-10)
-  +p.title(title,155,86,261)+italic(subtitle,35,273,37,255)+mark('underline',37,280,218,15,red,-4)
+  +p.heading(title,95,231,261,86)+italic(subtitle,35,273,37,255)+mark('underline',37,280,218,15,red,-4)
   +stats.slice(0,2).map(([n,label],i)=>display(integer(n),i?163:35,371,65,107)
    +mono(label,i?165:37,396,116,15)).join('');
 

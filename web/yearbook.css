@@ -83,6 +83,7 @@
 .yb-portrait:after{right:4%;top:72%}
 .yb-feature{height:100%;position:relative;overflow:hidden;isolation:isolate}
 .yb-feature h1,.yb-form h1{font:800 21cqw/.85 var(--display);margin:6cqw 0 3cqw;letter-spacing:-.028em}
+.yb-feature h1:has(br + br){font-size:15cqw}
 .yb-feature p{font-size:6.7cqw;display:inline-block;margin:1cqw 0;border-bottom:.55cqw solid var(--red);padding-bottom:1.1cqw}
 .yb-feature .yb-figure{position:absolute;right:-8%;bottom:-3%;height:59%;z-index:-1}
 .yb-patch{display:inline-block;position:relative;background:var(--red);color:black;padding:.6cqw 2cqw;font:800 4cqw/1.06 var(--display);transform:rotate(-4deg)}

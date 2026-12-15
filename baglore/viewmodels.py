@@ -211,6 +211,11 @@ def build_wrap(report, dataset, slug, name, supplemental_metadata=None):
                          "financialNote": "Supported realized gains are estimates before costs not fully accounted for. Historical price comparisons are hypothetical, not executable profit.",
                          "priceNote": "Price charts use full hourly candles from the observed execution pool."}}
 
+    # Moment 21 requires a recovered, flow-adjusted equity drawdown. Carry
+    # only eligibility into the edition, never the underlying dollar amounts.
+    if 21 in calculated:
+        model["stats"]["recoveredDrawdown"] = True
+
     assets_by_tx = {
         event["tx"]: {asset for asset, delta in event.get("deltas", {}).items()
                       if match_special_edition(asset) and dec(delta)}

@@ -245,7 +245,7 @@ async function route(){
    const isSample=!id.startsWith('book-');if(isSample&&!['aryan','frankdegods'].includes(id))throw Error('Unknown sample');
    await loadEdition(id,isSample);if(version!==routeVersion)return;
    if(page==='watch'||page==='sample'){watch(play);return}
-   if(page==='ready'){if(isSample)ready();else annual({bookId:id,ownTitle:editionTitle(reader.cards)});return}
+   if(page==='ready'){if(isSample)ready();else annual({bookId:id,ownTitle:editionTitle(reader.cards,reader.model.stats)});return}
    navigate('/watch/'+id+'#summary',{replace:true});return;
   }
   navigate('/my',{replace:true});

@@ -5,6 +5,7 @@ import {recapSelection} from '../web/recap.js';
 import {entryRoute,publicPage} from '../web/entry-route.js';
 import {parseSources} from '../web/sources.js';
 import {yearbookPhoto} from '../web/yearbook-photo.js';
+import {editionTitle,titleMottos} from '../web/edition-title.js';
 
 const clerkPhoto=src=>'https://img.clerk.com/'+Buffer.from(JSON.stringify({type:'proxy',src})).toString('base64url');
 test('yearbook portraits request the larger X image and retain the Clerk fallback',()=>{
@@ -191,4 +192,54 @@ test('special editions without a realized return display activity without invent
  assert.match(svg,/3 TRADES/);
  assert.match(svg,/pen\.png/);
  assert.doesNotMatch(svg,/FOMO RETURN|%|undefined|NaN/);
+});
+
+const moment=(kind,values)=>({id:kind,kind,token:{label:'$TEST'},values});
+const holdFor=days=>moment('conviction',{holding_seconds_in_period:days*86400});
+const byHour=(bins,total=10)=>moment('hours',{transaction_count:total,hourly_swap_transactions:bins,timezone:'Asia/Kolkata'});
+
+test('every personality reaches the directory scorer and the shared recap',()=>{
+ const samples=[
+  ['The Lifer',{...holdFor(324),factualCopy:true}],
+  ['The Believer',holdFor(30)],
+  ['The Caller',call],
+  ['The Voice',moment('fomo-thesis',{quote:'A public thought',likes:1})],
+  ['The Regular',moment('fomo-repeat',{count:2})],
+  ['The Loyalist',moment('soulmate',{active_days:5,swap_transactions:8})],
+  ['The Connector',moment('fomo-people',{observedCount:5,profiles:[]})],
+  ['The Night Owl',byHour({22:2,0:2,5:2,6:4})],
+  ['The Explorer',null,{fomoTokens:10}],
+  ['The Comeback Kid',null,{recoveredDrawdown:true}],
+  ['On Record',null]
+ ];
+ assert.deepEqual(samples.map(([name])=>name).sort(),Object.keys(titleMottos).sort());
+ for(const [name,card,data] of samples){
+  const chapters=[cover,card,summary].filter(Boolean);
+  const stats={...model.stats,...data};
+  assert.equal(editionTitle(chapters,stats),name);
+  const svg=renderCard(summary,{...model,stats},{handle:false},{chapters});
+  assert.ok(svg.includes(name.toUpperCase()+'.'),name);
+  assert.doesNotMatch(svg,/undefined|NaN|Infinity|A public thought/);
+ }
+});
+
+test('scoring survives fallback copy, short holds and reordering without combining sources',()=>{
+ const voice=moment('fomo-thesis',{quote:'Public thesis',likes:2});
+ const cards=[cover,{...holdFor(12),factualCopy:true},voice,summary];
+ assert.equal(editionTitle(cards,{tokens:88}),'The Voice');
+ assert.equal(editionTitle([...cards].reverse(),{tokens:88}),'The Voice');
+ assert.equal(editionTitle([cover,summary],{tokens:6,fomoTokens:7}),'On Record');
+ assert.equal(editionTitle([holdFor(180-1/86400)]),'The Believer');
+ assert.equal(editionTitle([holdFor(180),voice,call]),'The Lifer');
+ assert.equal(editionTitle([moment('returning',{full_exit_cycles:2})]),'The Regular');
+ assert.equal(editionTitle([moment('reciprocal',{observedCount:5})]),'The Connector');
+});
+
+test('thin or malformed evidence cannot manufacture a public title',()=>{
+ const sparse=[holdFor(29),holdFor(Infinity),moment('fomo-thesis',{quote:'Someone',likes:0,views:1000}),
+  moment('fomo-thesis',{likes:5}),moment('best-call',{peak:1}),moment('fomo-repeat',{count:1}),
+  moment('soulmate',{active_days:4}),moment('fomo-people',{observedCount:4}),
+  byHour({0:9},9),byHour({0:5,6:5}),byHour({0:20}),byHour({24:10}),
+  moment('drawdown',{post_exit_decline:0.99}),moment('breakthrough',{realized_pnl_usd_gross:60})];
+ assert.equal(editionTitle([cover,...sparse,summary],{recoveredDrawdown:'false',tokens:9}),'On Record');
 });

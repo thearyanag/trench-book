@@ -8,13 +8,14 @@ const identity=(id,username)=>({id,username:'ignored',email:'private',externalAc
 }]});
 function savedLibrary(){
  const files=new Map(),base=STATE_PREFIX+'.cache/library/';
- const add=(id,{hide=false,created='2026-12-12',kind='best-call',state='curated'}={})=>{
+ const add=(id,{hide=false,created='2026-12-12',kind='best-call',state='curated',stats={},values={peak:4,count:3}}={})=>{
   const prefix=base+id+'/',book='book-'+(files.size+1).toString(16).padStart(32,'0');
   const record={id:book,snapshotId:'snapshot',createdAt:created,profile:{handle:'@wrong_identity'}};
   const index=files.get(prefix+'index.json')||{wraps:[]};
   index.wraps.unshift(record);files.set(prefix+'index.json',index);
   files.set(prefix+'wraps/'+book+'.json',{...record,editorial:{status:state},defaultSelection:['cover','story','summary'],
-   cards:[{id:'story',kind,token:{label:'$SECRET'},values:{quote:'private details'}}]});
+   stats,cards:[{id:'cover',kind:'cover'},{id:'story',kind,token:{label:'$SECRET'},factualCopy:state==='supported-fallback',
+    values:{quote:'private details',...values}},{id:'summary',kind:'summary'}]});
   if(hide)files.set(prefix+'preferences/'+book+'.json',{handle:false});
  };
  const bucket={
@@ -57,4 +58,17 @@ test('missing and unverified accounts stay out and untrusted avatar URLs are dis
 test('an empty book never asks Clerk for all users',async()=>{
  const {bucket}=savedLibrary();
  assert.deepEqual(await readYearbook(bucket,{getUserList:()=>assert.fail('unscoped request')}),[]);
+});
+
+test('roster retitles saved editions and respects chapter selection without returning evidence',async()=>{
+ const {add,bucket,files}=savedLibrary();
+ add('user_lifer',{kind:'conviction',state:'supported-fallback',values:{holding_seconds_in_period:324*86400}});
+ add('user_voice',{kind:'fomo-thesis',values:{likes:1},stats:{tokens:28}});
+ const users={getUserList:async()=>({data:[identity('user_lifer','one'),identity('user_voice','two')]})};
+ const rows=await readYearbook(bucket,users);
+ assert.deepEqual(rows.map(r=>r.title),['The Lifer','The Voice']);
+ assert.doesNotMatch(JSON.stringify(rows),/SECRET|private details|holding_seconds|likes|stats/);
+ const file=[...files.keys()].find(k=>k.includes('user_voice/wraps/'));
+ files.set(file.replace('/wraps/','/preferences/'),{handle:true,cards:['cover','summary']});
+ assert.equal((await readYearbook(bucket,users))[1].title,'The Explorer');
 });

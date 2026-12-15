@@ -43,7 +43,7 @@ async function readEdition(bucket,owner,keys){
  if(!Array.isArray(selected)||!selected.includes('summary')||!selected.includes('cover'))return null;
  const first=Date.parse(rows.at(-1)?.createdAt);
  if(!Number.isFinite(first))return null;
- return {first,title:editionTitle(model.cards.filter(card=>selected.includes(card.id)))};
+ return {first,title:editionTitle(model.cards.filter(card=>selected.includes(card.id)),model.stats)};
 }
 
 // Read the existing published library indexes, including editions saved before

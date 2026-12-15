@@ -1,17 +1,12 @@
 import {esc} from './cards.js';
 import {sourceForm,wireSources} from './sources.js';
 import {yearbookPhoto} from './yearbook-photo.js';
+import {titleMottos} from './edition-title.js';
 
 const root=document.getElementById('annual');
 const mobile=matchMedia('(max-aspect-ratio:1/1)');
 const pad=n=>String(n).padStart(2,'0');
 const route=(href,label,cls='')=>`<a class="${cls}" href="${esc(href)}" data-route>${label}</a>`;
-const motto={
- 'The Believer':'Good things take time.',
- 'The Caller':'They put it on record.',
- 'The Regular':'Back for another round.',
- 'On Record':'A year in the trenches.'
-};
 const silhouette='<img class="yb-figure" src="/assets/art/core/oracle.png" alt="">';
 let people=null,loading=null,failed=false,loadedAt=0,view=null;
 const handleOf=account=>account?.handle?.replace(/^@/,'')||'';
@@ -82,8 +77,8 @@ function entry(row){
    `<div class="yb-portrait">${photo(row)}<strong>@${esc(row.handle)}</strong></div>`,
    `<span>ENTRY № ${number}</span>${route('/create','CREATE MY CARD ↗')}`),
   page('right','<b>CLASS OF 2026</b><span>VOL. 01</span>',
-   `<div class="yb-feature"><h1>${esc(row.title.toUpperCase()).replace(' ','<br>')}.</h1>
-    <p>${esc(motto[row.title]||motto['On Record'])}</p>${silhouette}
+   `<div class="yb-feature"><h1>${esc(row.title.toUpperCase()).replaceAll(' ','<br>')}.</h1>
+    <p>${esc(titleMottos[row.title]||titleMottos['On Record'])}</p>${silhouette}
     <span class="yb-patch">CLASS OF ’26</span></div>`,
    (row.number>1?route(entryURL(people[row.number-2]),'← PREV'):'<span></span>')+
    (row.number<people.length?route(entryURL(people[row.number]),'NEXT →'):route('/class','CLASS ↗'))),
