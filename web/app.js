@@ -93,7 +93,7 @@ function render(animate=false,direction=1){
  sceneMotion.mount(markup,{animate:animate&&state.mode==='story',direction});
  $('card-announcement').textContent=`${state.index+1} of ${cards.length}. ${card.title}.`;
  const finale=card.kind==='summary';
- $('watch-back').setAttribute('aria-label',finale?'Previous card':'Back to My Trenchbook');
+ $('watch-back').setAttribute('aria-label',finale?'Previous card':'Back to class');
  $('workspace').classList.toggle('at-recap',finale);
  $('recap-actions').hidden=!finale;
  $('watch-receipt').hidden=finale;

@@ -3,6 +3,13 @@ import {publicPage} from './entry-route.js';
 // Only the publishable key comes from the app; secret keys stay on the server.
 let clerk=null,clerkEnabled=false;
 
+export function signInWithX(){
+ if(!clerk?.client?.signIn||clerk.session)throw Error('X sign-in is unavailable.');
+ return clerk.client.signIn.authenticateWithRedirect({
+  strategy:'oauth_x',redirectUrl:'/sso-callback',redirectUrlComplete:'/create'
+ });
+}
+
 const gateChrome={background:'transparent',border:'none',boxShadow:'none'};
 const gateAppearance={
  elements:{
@@ -35,8 +42,10 @@ function script(src,attributes={}) {
  });
 }
 
-export async function startAuthentication({onSignedIn,onSignedOut}) {
+export async function startAuthentication({onSignedIn,onSignedOut,onCreate}) {
  const screen=document.getElementById('auth-screen'),status=document.getElementById('auth-status');
+ const callback=document.getElementById('x-callback');
+ callback.hidden=location.pathname!=='/sso-callback';
  const controls=document.getElementById('account-controls'),userButton=document.getElementById('account-user-button');
  const signIn=document.getElementById('clerk-sign-in'),placeholder=document.getElementById('auth-placeholder');
  const retry=document.getElementById('auth-retry');
@@ -57,6 +66,10 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
   authMounted=null;
  };
  const fail=error=>{
+  if(!callback.hidden){
+   callback.querySelector('[role="status"]').textContent='X sign-in didn’t finish. Return to the yearbook to try again.';
+   return;
+  }
   onSignedOut();screen.hidden=publicPage(location.pathname);document.body.classList.add('auth-signed-out');
   finishLoading();
   status.classList.remove('sr-only');
@@ -74,11 +87,12 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
    target.pathname=location.pathname;target.search=location.search;target.hash=location.hash;
    location.replace(target.href);return;
   }
-  if(config.provider==='none'&&config.localPreview===true){await onSignedIn({localPreview:true});return;}
+  if(config.provider==='none'&&config.localPreview===true){callback.hidden=true;await onSignedIn({localPreview:true});return;}
   if(config.provider!=='clerk')throw Error('X sign-in is not configured. Please retry.');
   const origin=new URL(config.frontendOrigin);
   if(origin.protocol!=='https:'||origin.pathname!=='/'||origin.search||origin.hash)throw Error('Invalid sign-in configuration');
-  clerkEnabled=true;screen.hidden=publicPage(location.pathname);document.body.classList.add('auth-signed-out');
+  // Wait for the session check before showing a gate, including on the return from X.
+  clerkEnabled=true;document.body.classList.add('auth-signed-out');
   placeholder.hidden=false;
   signIn.setAttribute('aria-busy','true');
   status.textContent='Connecting to X sign-in…';
@@ -92,12 +106,25 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
     colorInputText:'#F2EFE9',borderRadius:'4px',fontFamily:'"Trenchbook Sans", sans-serif'},
     elements:{cardBox:{boxShadow:'none'},card:{boxShadow:'none',border:'1px solid #303036'}},
     signIn:gateAppearance,signUp:gateAppearance}});
+  if(!callback.hidden){
+   await clerk.handleRedirectCallback({
+    signInUrl:'/sign-in',signUpUrl:'/sign-up',
+    signInForceRedirectUrl:'/create',signUpForceRedirectUrl:'/create'
+   });
+   return;
+  }
   async function changed(){
    const id=clerk.session?.id||null;
-   if(id===previous)return;previous=id;
+   if(id===previous)return;
+   const directCreate=previous===undefined&&location.pathname==='/create';
+   previous=id;
    if(!id){
+    // A new tab can enter /create without the yearbook click handler.
+    // Back from X should return to the class instead of starting OAuth again.
+    if(directCreate)history.replaceState(null,'','/class');
     onSignedOut();screen.hidden=publicPage(location.pathname);controls.hidden=true;document.body.classList.add('auth-signed-out');
     if(userMounted){clerk.unmountUserButton(userButton);userMounted=false;}
+    if(directCreate){void onCreate();return;}
     if(screen.hidden)return;
     if(!authMounted){
      mounted.observe(signIn,{childList:true,subtree:true});
@@ -117,7 +144,7 @@ export async function startAuthentication({onSignedIn,onSignedOut}) {
    const external=clerk.user?.externalAccounts?.find(item=>item.provider==='oauth_x'||item.provider==='oauth_twitter');
    await onSignedIn({...account,displayName:clerk.user?.fullName||clerk.user?.username||'',handle:external?.username||clerk.user?.username||'',avatarUrl:clerk.user?.imageUrl||''});
   }
-  clerk.addListener(()=>{void changed().catch(fail);});
   await changed();
+  clerk.addListener(()=>{void changed().catch(fail);});
  }catch(error){fail(error);}
 }

@@ -1,4 +1,4 @@
-import {authFetch,startAuthentication} from './auth.js';
+import {authFetch,signInWithX,startAuthentication} from './auth.js';
 import {reader} from './app.js';
 import {renderCard,esc} from './cards.js';
 import {createRecapExport} from './video-export.js';
@@ -242,17 +242,38 @@ async function route(){
  }catch(error){if(version!==routeVersion)return;if(error.status===404){present(`<section class="route-error">${stamp}<h1>THIS EDITION<br>ISN’T HERE.</h1><p class="serif-line">It may belong to another account, or the link may be incomplete.</p>${link('/my','MY TRENCHBOOK',true)}</section>`)}else connectionError(location.pathname)}
 }
 
-// Route links stay ordinary links, so opening a new tab still works.
+// The public yearbook is interactive before Clerk finishes loading.
+async function createFromYearbook(){
+ const book=$('annual'),from=location.pathname;
+ if(book.getAttribute('aria-busy')==='true')return;
+ book.setAttribute('aria-busy','true');
+ try{
+  await authReady;
+  if(location.pathname!==from)return;
+  if(me){navigate('/create');return}
+  await signInWithX();
+ }catch{
+  reader.toast('Couldn’t open X. Please try again.');
+ }finally{
+  book.removeAttribute('aria-busy');
+ }
+}
+
+// Preserve normal link behavior for modified clicks and new tabs.
 document.addEventListener('click',event=>{
  const anchor=event.target.closest('a[data-route]');
- if(!anchor||(!me&&!publicPage(anchor.pathname))||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ if(!anchor||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ if(!me&&anchor.pathname==='/create'&&anchor.closest('#annual')){
+  event.preventDefault();void createFromYearbook();return;
+ }
+ if(!me&&!publicPage(anchor.pathname))return;
  event.preventDefault();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
  const path=anchor.getAttribute('href');navigate(path,{play:path.startsWith('/watch/')&&!path.includes('#summary')});
 });
 window.addEventListener('popstate',()=>void route());
 $('watch-back').addEventListener('click',()=>{
  if(reader.cards[reader.index]?.kind==='summary')reader.go(reader.index-1);
- else navigate('/my');
+ else navigate('/class');
 });
 $('save-video').addEventListener('click',saveVideo);
 $('watch-receipt').addEventListener('click',()=>reader.receipt());
@@ -305,7 +326,8 @@ $('journey-account').append($('account-controls'));
 $('journey-date').textContent=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}).format(new Date()).toUpperCase();
 $('local-account').addEventListener('click',()=>reader.toast('Local preview · saved only in this project'));
 if(publicPage(location.pathname))void route();
-void startAuthentication({
+const authReady=startAuthentication({
+ onCreate:createFromYearbook,
  async onSignedIn(value={}){
   account=value;if(!publicPage(location.pathname))loading();
   try{

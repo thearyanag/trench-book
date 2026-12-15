@@ -44,7 +44,12 @@
     <main id="journey-screen" tabindex="-1"></main>
     <footer class="journey-footer"><time id="journey-date"></time><span>YOUR ANNUAL ONCHAIN TRADING STORY</span><span>TRENCHBOOK ’26</span></footer>
   </div>
-  <nav id="watch-navigation" class="watch-navigation" hidden aria-label="Story navigation"><button id="watch-back" class="journey-icon" aria-label="Back to My Trenchbook"><img src="/assets/icons/arrow-left.svg" alt=""></button><a href="/my" data-route>TRENCHBOOK ’26</a><button id="sound-toggle" class="icon-button sound-toggle" aria-label="Turn music off" aria-pressed="true"><span class="state-symbol" aria-hidden="true"><span class="state-icon sound-live" data-icon="sound"></span><span class="state-icon sound-silent" data-icon="silent"></span></span></button><button id="watch-more" class="journey-icon" aria-label="Story options"><img src="/assets/icons/dots-three.svg" alt=""></button></nav>
+  <nav id="watch-navigation" class="watch-navigation" hidden aria-label="Story navigation">
+    <button id="watch-back" class="journey-icon" aria-label="Back to class"><img src="/assets/icons/arrow-left.svg" alt=""></button>
+    <a href="/class" data-route>TRENCHBOOK ’26</a>
+    <button id="sound-toggle" class="icon-button sound-toggle" aria-label="Turn music off" aria-pressed="true"><span class="state-symbol" aria-hidden="true"><span class="state-icon sound-live" data-icon="sound"></span><span class="state-icon sound-silent" data-icon="silent"></span></span></button>
+    <button id="watch-more" class="journey-icon" aria-label="Story options"><img src="/assets/icons/dots-three.svg" alt=""></button>
+  </nav>
   <header class="app-header">
     <a class="wordmark" href="/" aria-label="Trenchbook home">TRENCHBOOK <small class="wordmark-year">’26</small></a>
     <div class="view-switch" role="group" aria-label="View mode">
@@ -55,6 +60,12 @@
     <div id="account-controls" class="account-controls" hidden><span id="account-access"></span><div id="account-user-button"></div></div>
   </header>
 
+  <main id="x-callback" class="loading-state" hidden>
+    <span class="loading-mark" aria-hidden="true">T</span>
+    <p role="status">Finishing X sign-in…</p>
+    <div id="clerk-captcha"></div>
+    <a href="/class">Back to the yearbook</a>
+  </main>
   <main id="auth-screen" class="auth-screen" aria-label="Sign in to Trenchbook" hidden>
     <div class="auth-frame">
       <header class="auth-header">
