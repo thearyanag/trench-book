@@ -18,7 +18,7 @@ export function videoControl(job){
 }
 
 export function createRecapExport({button,api,authFetch,prepare,toast}){
- let current=null,version=0,timer,download,savedJobs=[];
+ let current=null,version=0,timer,download,savedJobs=[],attempted=false;
  function paint({label,icon,busy=false,ready=false,progress=0}){
   button.disabled=busy;
   button.dataset.state=ready?'ready':busy?'busy':'idle';
@@ -31,7 +31,7 @@ export function createRecapExport({button,api,authFetch,prepare,toast}){
   ++version;
   clearTimeout(timer);
   download?.abort();
-  current=null;savedJobs=[];
+  current=null;savedJobs=[];attempted=false;
   paint(videoControl(null));
  }
  function track(job,epoch,failures=0){
@@ -52,7 +52,7 @@ export function createRecapExport({button,api,authFetch,prepare,toast}){
     if(epoch!==version)return;
     if(failures<2){track(job,epoch,failures+1);return}
     paint({label:'CHECK PROGRESS',icon:'arrow-clockwise'});
-    toast('Couldn’t check the video. Tap to reconnect.');
+    if(!job.background)toast('Couldn’t check the video. Tap to reconnect.');
    }
   },1500*(failures+1));
  }
@@ -86,22 +86,32 @@ export function createRecapExport({button,api,authFetch,prepare,toast}){
    if(epoch===version){download=null;paint(videoControl(job))}
   }
  }
+ function whileWatching(snapshot,index){
+  if(index<2||attempted||current||button.disabled||!snapshot.wrap.startsWith('book-'))return;
+  attempted=true;
+  return start(snapshot,true);
+ }
  async function activate(snapshot){
   if(button.disabled)return;
   const epoch=version;
   if(current?.status==='complete')return saveFile(current,epoch);
   if(current&&videoControl(current).busy){track(current,epoch);return}
+  return start(snapshot,false);
+ }
+ async function start(snapshot,background){
+  const epoch=version;
   paint({label:'STARTING…',icon:'film-strip',busy:true});
   try{
    await prepare();
    if(epoch!==version)return;
-   const job=await api('/api/me/exports',snapshot);
+   const job=await api('/api/me/exports',background?{...snapshot,background:true}:snapshot);
    if(epoch===version)track(job,epoch);
   }catch(error){
    if(epoch!==version)return;
    paint(videoControl(current));
-   toast(error.message||'Video couldn’t start. Try again.');
+   // A full queue or a preference change must never interrupt playback.
+   if(!background)toast(error.message||'Video couldn’t start. Try again.');
   }
  }
- return {activate,resume,reset,get ready(){return current?.status==='complete'?current:null},fetchFile};
+ return {activate,whileWatching,resume,reset,get ready(){return current?.status==='complete'?current:null},fetchFile};
 }

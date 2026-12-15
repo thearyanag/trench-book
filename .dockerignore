@@ -6,6 +6,8 @@
 !baglore/**
 !scripts/
 !scripts/render_wrap_video.mjs
+!scripts/video/
+!scripts/video/*.mjs
 !scripts/card_text.mjs
 !web/
 !web/**

@@ -159,6 +159,10 @@ const videoExport=createRecapExport({
   await persistPreferences();await saveChain;
  }
 });
+document.addEventListener('story-progress',({detail})=>{
+ if(!me||currentSample||!reader.model||currentId!==reader.model.id)return;
+ void videoExport.whileWatching(reader.snapshot,detail.index);
+});
 function saveVideo(){
  if(!reader.model||reader.cards[reader.index]?.kind!=='summary')return;
  reader.pause();

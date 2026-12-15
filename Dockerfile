@@ -9,6 +9,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY --chown=node:node baglore ./baglore
 COPY --chown=node:node scripts/render_wrap_video.mjs scripts/card_text.mjs ./scripts/
+COPY --chown=node:node scripts/video ./scripts/video
 COPY --chown=node:node web ./web
 RUN mkdir -p /app/.cache /app/outputs/social && chown -R node:node /app
 

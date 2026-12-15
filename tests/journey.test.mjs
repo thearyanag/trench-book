@@ -292,3 +292,56 @@ test('one export per tap, no stale completion after changing edition, explicit a
  controller.resume({...snapshot,motion:false},[video]);
  assert.equal(button.lastChild.textContent,'SAVE FULL VIDEO');
 });
+
+function videoButton(){
+ return {style:{setProperty(){}},dataset:{},lastChild:{},querySelector:()=>({getAttribute(){}})};
+}
+
+test('only the third chapter starts background rendering, sharing the pending request with Save',async()=>{
+ const button=videoButton(),requests=[];
+ let finish;
+ const controller=createRecapExport({button,prepare:async()=>{},toast:assert.fail,api:(path,body)=>{
+  requests.push([path,body]);return new Promise(resolve=>{finish=resolve});
+ }});
+ controller.resume(snapshot,[]);
+ await controller.whileWatching({...snapshot,wrap:'aryan'},2);
+ await controller.whileWatching(snapshot,0);
+ await controller.whileWatching(snapshot,1);
+ assert.equal(requests.length,0);
+ const pending=controller.whileWatching(snapshot,2);
+ await controller.whileWatching(snapshot,3);
+ await controller.activate(snapshot);
+ assert.deepEqual(requests,[['/api/me/exports',{...snapshot,background:true}]]);
+ finish(video);await pending;
+ assert.equal(button.lastChild.textContent,'DOWNLOAD VIDEO');
+ controller.resume(snapshot,[video]);
+ await controller.whileWatching(snapshot,2);
+ assert.equal(requests.length,1);
+ assert.equal(controller.ready,video);
+});
+
+test('a deferred automatic export stays quiet and leaves manual Save available',async()=>{
+ const button=videoButton(),requests=[];
+ const controller=createRecapExport({button,prepare:async()=>{},toast:assert.fail,api:async(path,body)=>{
+  requests.push(body);if(body.background)throw Error('Busy');return video;
+ }});
+ controller.resume(snapshot,[]);
+ await controller.whileWatching(snapshot,2);
+ await controller.whileWatching(snapshot,3);
+ assert.equal(button.disabled,false);assert.equal(button.lastChild.textContent,'SAVE FULL VIDEO');
+ await controller.activate(snapshot);
+ assert.deepEqual(requests,[{...snapshot,background:true},snapshot]);
+ assert.equal(controller.ready,video);
+});
+
+test('a late automatic completion cannot offer the old audio or card selection',async()=>{
+ let finish;
+ const controller=createRecapExport({button:videoButton(),prepare:async()=>{},toast:assert.fail,
+  api:()=>new Promise(resolve=>{finish=resolve})});
+ controller.resume(snapshot,[]);
+ const pending=controller.whileWatching(snapshot,2);
+ await Promise.resolve();
+ controller.resume({...snapshot,music:false},[]);
+ finish(video);await pending;
+ assert.equal(controller.ready,null);
+});

@@ -10,7 +10,8 @@ from unittest.mock import patch, Mock
 
 from baglore.editorial import assemble
 from baglore.ui import Handler, get_wrap
-from baglore.video import VideoExports, snapshot_id, validate_options
+from baglore.library import FlowError
+from baglore.video import VideoExports, snapshot_id, validate_options, verify_video
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -37,6 +38,68 @@ class Request(Handler):
     def send_header(self,key,value):self.response_headers[key]=value
     def end_headers(self):pass
 
+
+class VideoRuntimeTests(unittest.TestCase):
+    def test_background_export_reuses_manual_signature_and_never_takes_the_last_slot(self):
+        m={**model(),'id':'book-'+'a'*32}
+        with tempfile.TemporaryDirectory() as tmp:
+            manager=VideoExports(tmp,lambda _:m)
+            manager.worker.shutdown();manager.worker=Mock()
+            with patch.object(manager,'_revision',return_value='current'):
+                def submit(owner='user_one',background=True,**changes):
+                    return manager.submit({**options(m),**changes},owner=owner,background=background)
+                with self.assertRaises(ValueError):submit(background='true')
+                with self.assertRaises(ValueError):submit(owner=None)
+                first=submit()
+                self.assertEqual(first['id'],submit(background=False)['id'])
+                self.assertNotIn('background',first['options'])
+                with self.assertRaises(FlowError):submit(owner='user_two')
+                changed=submit(background=False,music=False)
+                self.assertNotEqual(first['id'],changed['id'])
+                self.assertEqual(manager.worker.submit.call_count,2)
+                for job in manager.jobs.values():
+                    job['status']='complete'
+                self.assertEqual(submit()['id'],first['id'])
+                with self.assertRaises(FlowError):submit(motion=False)
+                manager.jobs.update({str(n):{**manager.jobs[first['id']],'wrapId':'other',
+                                             'owner':'user_two','signature':'other'} for n in range(4)})
+                with self.assertRaises(FlowError):submit(owner='user_two')
+                self.assertEqual(submit(owner='user_two',background=False)['status'],'queued')
+
+    def test_track_check_detects_short_video_even_if_audio_fills_the_container(self):
+        video=dict(codec_type='video',codec_name='h264',width=1080,height=1920,start_time='0',duration='64.566667')
+        audio=dict(codec_type='audio',codec_name='aac',start_time='0',duration='69.4')
+        with patch('baglore.video.subprocess.run') as probe:
+            probe.return_value.stdout=json.dumps({'streams':[video,audio]})
+            with self.assertRaises(ValueError):verify_video('film',{'duration':69.4},True)
+            video['duration']='69.4'
+            probe.return_value.stdout=json.dumps({'streams':[video,audio]})
+            verify_video('film',{'duration':69.4},True)
+            probe.return_value.stdout=json.dumps({'streams':[video]})
+            verify_video('film',{'duration':69.4},False)
+            with self.assertRaises(ValueError):verify_video('film',{'duration':69.4},True)
+
+    def test_native_failure_reuses_the_same_job_and_removes_partial_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            m=model()
+            manager=VideoExports(tmp,lambda _:m)
+            calls=[]
+            def render(identity,folder,url,script,settings):
+                calls.append(script)
+                self.assertFalse((folder/'film.partial.mp4').exists())
+                (folder/'picture.mp4').write_bytes(b'picture')
+                (folder/'film.partial.mp4').write_bytes(script.encode())
+                if len(calls)==1:raise ValueError('invalid timestamps')
+                (folder/'poster.jpg').write_bytes(b'poster')
+                return {'duration':10}
+            with patch.object(manager,'_revision',return_value='current'),patch.object(manager,'_render',side_effect=render),patch('baglore.video.ThreadingHTTPServer'):
+                job=manager.submit(options(m))
+                manager.worker.shutdown(wait=True)
+                result=manager.get(job['id'])
+                self.assertEqual(result['status'],'complete')
+                self.assertEqual(result['engine'],'chrome')
+                self.assertEqual(calls,['scripts/video/render.mjs','scripts/render_wrap_video.mjs'])
+                self.assertEqual(len(manager.jobs),1)
 
 class VideoExportTests(unittest.TestCase):
     def test_snapshot_changes_with_visible_facts_but_not_editorial_request_metadata(self):

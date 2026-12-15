@@ -11,8 +11,9 @@ python3 -m unittest discover -s tests -p 'test_concurrency.py'
 python3 -m unittest discover -s tests -p 'test_load_capacity.py'
 python3 -m unittest discover -s tests -p 'test_fallback.py'
 python3 -m unittest discover -s tests -p 'test_history_cards.py'
-node --test tests/journey.test.mjs
-for source in web/*.js scripts/*.mjs; do
+python3 -m unittest discover -s tests -p 'test_video.py' -k VideoRuntimeTests
+node --test tests/journey.test.mjs tests/video-timing.test.mjs
+for source in web/*.js scripts/*.mjs scripts/video/*.mjs; do
   node --check "$source"
 done
 npm --prefix deploy/cloudflare run check

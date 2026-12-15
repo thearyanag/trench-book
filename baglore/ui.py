@@ -358,7 +358,8 @@ class Handler(BaseHTTPRequestHandler):
                         model = get_wrap(identity)
                     else:
                         raise FlowError('not-found','This story could not be found.',404)
-                    result = VIDEOS.submit(options, owner=owner, model_override=model)
+                    background=options.pop('background',False)
+                    result = VIDEOS.submit(options,owner=owner,model_override=model,background=background)
                 self.reply(202,json.dumps(result).encode())
                 return
             combined=options.get('platform')=='combined'

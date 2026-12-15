@@ -115,12 +115,27 @@ function render(animate=false,direction=1){
  if(state.mode==='overview')$('overview-grid').innerHTML=cards.map((c,i)=>`<button class="overview-card" data-open-card="${i}" aria-label="Open ${esc(c.title)}"><div class="mini-frame">${renderCard(c,state.wrap,state,{index:i,total:cards.length})}</div><p><span>${String(i+1).padStart(2,'0')}</span>${esc(c.title)}</p></button>`).join('');
 }
 
-function go(index){if(index>=selectedCards().length){pause();return}const next=Math.max(index,0);if(next===state.index)return;const direction=next>state.index?1:-1;state.index=next;state.playingSince=performance.now();render(true,direction)}
+// Mounting the reader also happens for previews and the library. Only signal
+// progress from actual playback or navigation through a visible story.
+function storyProgress(){
+ if(state.mode==='story'&&!document.hidden&&document.body.classList.contains('journey-watching')){
+  document.dispatchEvent(new CustomEvent('story-progress',{detail:{index:state.index}}));
+ }
+}
+function go(index){
+ if(index>=selectedCards().length){pause();return}
+ const next=Math.max(index,0);
+ if(next===state.index)return;
+ const direction=next>state.index?1:-1;
+ state.index=next;state.playingSince=performance.now();render(true,direction);
+ if(direction>0)storyProgress();
+}
 function changeMode(mode){pause();state.mode=mode;if(mode==='overview')state.focus=false;render()}
 function play(){
  const replay=state.index===selectedCards().length-1;
  state.playing=true;state.playingSince=performance.now();
  if(replay){state.index=0;render(true)}else{playbackControls();renderProgress();sceneMotion.resume()}
+ storyProgress();
  if(state.music)void music.play(currentCard());
  const tick=now=>{
   if(!state.playing)return;const fraction=Math.min(1,(now-state.playingSince)/storyDuration(currentCard().kind));$('progress').style.setProperty('--played',String(fraction));

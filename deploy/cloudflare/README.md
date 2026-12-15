@@ -1,7 +1,7 @@
 # Trenchbook on Cloudflare
 
 This friends-beta release uses the existing Python collectors, account-scoped
-creation flow and Node/Chromium/FFmpeg renderer. Use `cf`; no Wrangler configuration is needed.
+creation flow and a resvg, Skia and FFmpeg renderer with Chromium fallback. Use `cf` for this project.
 
 Site: https://trenchbook.fun. The earlier operator preview verified
 fresh Pump/Fomo/CoinGecko ingestion, two Perplexity calls, a ten-card animated
@@ -50,6 +50,16 @@ Verify these paths and persistence on the deployed version before inviting users
   operator initiated, not an automatic replay of potentially costly requests.
 - An export becomes complete only after its film and poster have reached R2.
   Partial frames and render logs are not uploaded or publicly served.
+- When a signed-in reader reaches chapter three, the app can prepare a private
+  MP4 if the video worker is idle. An automatic render counts toward the daily
+  limit of five and leaves the last slot for manual use. The server deduplicates
+  matching requests and allows one automatic attempt per saved edition and
+  renderer revision. Changing the selection or sound settings keeps the manual
+  export available for the new version.
+- The native renderer preserves animation timestamps at 30 fps and uses variable
+  frame duration for stills. The backend checks the final tracks with ffprobe.
+  Unsupported scenes, render errors or invalid timing retry with Chromium under
+  the same job ID. The completed job records the engine used.
 
 ## Build and deploy
 
