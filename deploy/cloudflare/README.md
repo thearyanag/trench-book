@@ -22,7 +22,8 @@ Verify these paths and persistence on the deployed version before inviting users
   aligned with the image URLs in `web/index.html` when changing the preview.
 - One fixed Durable Object coordinates the dedicated credential owner's backend.
   Visitors cannot select instance IDs or create extra containers. It starts a
-  `standard-2` Linux container on demand and stops it after two idle minutes.
+  Linux container with 4 vCPUs, 6 GiB of RAM and 12 GB of disk on demand
+  and stops it after two idle minutes.
 - Durable Object alarms check active jobs every 30 seconds so closing a browser
   does not terminate collection or rendering.
 - Container labels include a compact fingerprint of the invoking Worker's version
@@ -51,7 +52,9 @@ Verify these paths and persistence on the deployed version before inviting users
 - An export becomes complete only after its film and poster have reached R2.
   Partial frames and render logs are not uploaded or publicly served.
 - When a signed-in reader reaches chapter three, the app can prepare a private
-  MP4 if the video worker is idle. An automatic render counts toward the daily
+  MP4 if one of four video workers is idle. Up to 20 videos can be active or
+  queued, with waiting slots reserved for manual requests. Chromium fallbacks
+  run one at a time to limit peak memory. An automatic render counts toward the daily
   limit of five and leaves the last slot for manual use. The server deduplicates
   matching requests and allows one automatic attempt per saved edition and
   renderer revision. Changing the selection or sound settings keeps the manual

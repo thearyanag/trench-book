@@ -103,7 +103,7 @@ export class BagloreBackend extends DurableObject<Env> {
     if (image.replaced) console.info(JSON.stringify({event:'container-image-updated'}));
     if (!container.running) {
       await container.interceptOutboundHttp('baglore.storage', this.ctx.exports.StateGateway);
-      container.start({ image: container.images.base, instance: 'standard-2', enableInternet: true,
+      container.start({ image: container.images.base, instance: {vcpu:4,memoryMib:6144,diskMb:12000}, enableInternet: true,
         labels: containerReleaseLabels(image),
         env: containerEnv(this.env, origin, versionId) });
       this.ctx.waitUntil(container.monitor().catch(() => {

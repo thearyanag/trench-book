@@ -11,7 +11,7 @@ from unittest.mock import patch, Mock
 from baglore.editorial import assemble
 from baglore.ui import Handler, get_wrap
 from baglore.library import FlowError
-from baglore.video import VideoExports, snapshot_id, validate_options, verify_video
+from baglore.video import VIDEO_CAPACITY, VIDEO_WORKERS, VideoExports, snapshot_id, validate_options, verify_video
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -53,18 +53,37 @@ class VideoRuntimeTests(unittest.TestCase):
                 first=submit()
                 self.assertEqual(first['id'],submit(background=False)['id'])
                 self.assertNotIn('background',first['options'])
-                with self.assertRaises(FlowError):submit(owner='user_two')
+                with self.assertRaises(FlowError):submit(motion=False)
+                for owner in ('user_two','user_three','user_four'):
+                    self.assertTrue(submit(owner=owner)['background'])
+                self.assertEqual(manager.worker.submit.call_count,VIDEO_WORKERS)
+                with self.assertRaisesRegex(FlowError,'recap'):submit(owner='user_five')
                 changed=submit(background=False,music=False)
                 self.assertNotEqual(first['id'],changed['id'])
-                self.assertEqual(manager.worker.submit.call_count,2)
+                self.assertEqual(manager.worker.submit.call_count,VIDEO_WORKERS+1)
                 for job in manager.jobs.values():
                     job['status']='complete'
                 self.assertEqual(submit()['id'],first['id'])
                 with self.assertRaises(FlowError):submit(motion=False)
                 manager.jobs.update({str(n):{**manager.jobs[first['id']],'wrapId':'other',
-                                             'owner':'user_two','signature':'other'} for n in range(4)})
-                with self.assertRaises(FlowError):submit(owner='user_two')
-                self.assertEqual(submit(owner='user_two',background=False)['status'],'queued')
+                                             'owner':'user_five','signature':'other'} for n in range(4)})
+                with self.assertRaises(FlowError):submit(owner='user_five')
+                self.assertEqual(submit(owner='user_five',background=False)['status'],'queued')
+
+    def test_full_queue_still_reuses_the_correct_owners_video(self):
+        m={**model(),'id':'book-'+'b'*32}
+        with tempfile.TemporaryDirectory() as tmp:
+            manager=VideoExports(tmp,lambda _:m)
+            self.assertEqual(VIDEO_WORKERS,4)
+            self.assertEqual(VIDEO_CAPACITY,20)
+            manager.worker.shutdown();manager.worker=Mock()
+            with patch.object(manager,'_revision',return_value='current'):
+                rows=[manager.submit(options(m),owner=f'user_{i}') for i in range(VIDEO_CAPACITY)]
+                self.assertEqual(len({job['id'] for job in rows}),VIDEO_CAPACITY)
+                with self.assertRaisesRegex(FlowError,'queue is full'):
+                    manager.submit(options(m),owner='user_extra')
+                self.assertEqual(manager.submit(options(m),owner='user_0')['id'],rows[0]['id'])
+                self.assertEqual(manager.worker.submit.call_count,VIDEO_CAPACITY)
 
     def test_track_check_detects_short_video_even_if_audio_fills_the_container(self):
         video=dict(codec_type='video',codec_name='h264',width=1080,height=1920,start_time='0',duration='64.566667')
@@ -141,7 +160,8 @@ class VideoExportTests(unittest.TestCase):
                     self.assertFalse(manager._public({'status':'queued'})['currentRenderer'])
                     self.assertFalse(manager._public({'status':'queued','renderer':'old'})['currentRenderer'])
                     other=manager.submit({**options(m),'music':False});self.assertNotEqual(first['id'],other['id'])
-                    with self.assertRaises(RuntimeError):manager.submit({**options(m),'motion':False})
+                    third=manager.submit({**options(m),'motion':False})
+                    self.assertNotIn(third['id'],(first['id'],other['id']))
                     with self.assertRaises(KeyError):manager.file(first['id'],'video')
             finally:manager.worker.shutdown(wait=True)
 

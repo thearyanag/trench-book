@@ -16,6 +16,9 @@ from urllib.parse import unquote, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .storage import persist_file, ensure_file
 
+VIDEO_WORKERS = 4
+VIDEO_CAPACITY = 20  # Includes rendering and queued jobs. Only manual jobs wait.
+
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -83,7 +86,9 @@ class VideoExports:
     def __init__(self, root, get_model):
         self.root=Path(root);self.folder=self.root/'.cache/video-exports';self.get_model=get_model
         self.jobs={};self.lock=threading.Lock()
-        self.worker=ThreadPoolExecutor(max_workers=1,thread_name_prefix='baglore-video')
+        self.worker=ThreadPoolExecutor(max_workers=VIDEO_WORKERS,thread_name_prefix='baglore-video')
+        # A browser fallback needs more memory than a native render.
+        self.browser_slot=threading.Semaphore(1)
         for path in self.folder.glob('*/status.json'):
             try:
                 record=json.loads(path.read_text())
@@ -147,16 +152,17 @@ class VideoExports:
                 except (OSError,ValueError,KeyError):
                     continue
             active=[j for j in self.jobs.values() if j['status'] not in ('complete','failed','interrupted')]
-            if len(active)>=2:
+            if len(active)>=VIDEO_CAPACITY:
                 from .library import FlowError
-                raise FlowError('export-busy','Two videos are already being prepared. Try again shortly.',409)
+                raise FlowError('export-busy','The video queue is full. Try again shortly.',409)
             if owner:
                 from .library import FlowError
                 own=[j for j in self.jobs.values() if j.get('owner')==owner]
                 today=sum(j['createdAt'].startswith(now()[:10]) for j in own)
                 # Speculative work never queues, reserves the last daily export for
                 # an explicit request and runs at most once per edition/revision.
-                if background and (active or today>=4 or any(
+                if background and (len(active)>=VIDEO_WORKERS or today>=4 or
+                        any(j.get('owner')==owner for j in active) or any(
                         j.get('wrapId')==model['id'] and j.get('renderer')==self.renderer_revision for j in own)):
                     raise FlowError('export-deferred','Save the video from your recap.',409)
                 if any(j.get('owner')==owner and not j.get('background') for j in active):
@@ -312,7 +318,11 @@ class VideoExports:
             final=folder/'film.partial.mp4'
             for engine,script in [('native','scripts/video/render.mjs'),('chrome','scripts/render_wrap_video.mjs')]:
                 try:
-                    plan=self._render(identity,folder,url,script,options)
+                    if engine=='chrome':
+                        with self.browser_slot:
+                            plan=self._render(identity,folder,url,script,options)
+                    else:
+                        plan=self._render(identity,folder,url,script,options)
                     break
                 except (RuntimeError,subprocess.SubprocessError,ValueError,KeyError,OSError) as error:
                     if engine=='chrome' or self.jobs[identity]['status']=='failed':

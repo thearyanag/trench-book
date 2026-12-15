@@ -15,7 +15,7 @@ from .artwork import bind_token_logos, bind_profile_pictures
 from .fomo_wrap import build_fomo_wrap
 from .social import HANDLE
 from .jobs import IngestionJobs, WRAP_WORKERS, WRAP_CAPACITY
-from .video import VideoExports, snapshot_id
+from .video import VIDEO_WORKERS, VideoExports, snapshot_id
 from .storage import StorageError
 from .library import FlowError, UserLibrary, user_id
 
@@ -229,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/health':
                 active = any(j['status'] in ('queued','running','waiting-for-browser') for j in tuple(JOBS.jobs.values()))
                 active |= any(j['status'] in ('queued','rendering') for j in tuple(VIDEOS.jobs.values()))
-                health={'status':'ready','activeJobs':active}
+                health={'status':'ready','activeJobs':active,'videoWorkers':VIDEO_WORKERS}
                 if os.environ.get('TRENCHBOOK_RELEASE'):health['release']=os.environ['TRENCHBOOK_RELEASE']
                 self.reply(200,json.dumps(health).encode())
                 return
