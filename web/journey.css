@@ -207,7 +207,7 @@ body>.app-header{display:none!important}
 /* Finale and sharing */
 #recap-actions{width:100%;max-width:410px}
 #share-year{width:100%;min-height:55px;font-size:clamp(24px,3.5dvh,31px);gap:11px;padding:10px 4px}
-#share-year img{width:24px}
+.journey-watching #toast{width:max-content;max-width:calc(100vw - 32px);white-space:normal;text-align:center}
 .recap-links{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,30px);margin-top:9px}
 .recap-links button{display:flex;align-items:center;justify-content:center;gap:6px;font:500 12px/1 "Trenchbook Mono",monospace;letter-spacing:.04em;min-height:42px;white-space:nowrap;padding:2px}
 .recap-links button:hover{color:var(--emerald)}

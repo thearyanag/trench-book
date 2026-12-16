@@ -4,6 +4,7 @@ import {createSceneMotion,storyDuration} from './motion.js';
 import {historical,historyDescription} from './scrapbook-history.js';
 import {recapSelection} from './recap.js';
 import {createAdaptiveMusic} from './music.js';
+import {copyRecap,recapCaption,xIntent} from './share-x.js';
 
 const icons={
  sound:'m11 5-6 4H2v6h3l6 4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14',silent:'m11 5-6 4H2v6h3l6 4zM16 9l6 6m0-6-6 6',
@@ -250,7 +251,7 @@ async function createRecapFile(markup,name){
   try{img.src=sourceUrl;await img.decode();const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(img,0,0,width,height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Export failed');return new File([blob],filename,{type:'image/png'})}finally{URL.revokeObjectURL(sourceUrl)}
 }
 
-// Pre-render so the native share sheet can open synchronously in the tap handler.
+// Keep the PNG ready so the clipboard write starts within the tap gesture.
 let recapFile=null,recapVersion=0;
 const shareButton=$('share-year');
 function resetRecap(){
@@ -273,7 +274,7 @@ function download(file){
  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 shareButton.addEventListener('click',async()=>{
- if(!state.wrap||currentCard().kind!=='summary')return;
+ if(shareButton.disabled||!state.wrap||currentCard().kind!=='summary')return;
  if(state.wrap.id.startsWith('book-'))trackAction('share_click');
  pause();
  const file=recapFile;
@@ -283,11 +284,27 @@ shareButton.addEventListener('click',async()=>{
   if(recapFile)toast('Your recap is ready. Tap Share.');
   return;
  }
- const data={files:[file]};
+ const version=recapVersion;
+ const intent=xIntent(recapCaption(selectedCards(),state.wrap.stats));
+ shareButton.disabled=true;
  try{
-  if(navigator.share&&navigator.canShare?.(data)){await navigator.share(data);return}
- }catch(error){if(error.name==='AbortError'||recapFile!==file)return}
- download(file);
+  const copied=await copyRecap(file);
+  if(version!==recapVersion)return;
+  if(copied){
+   const paste=matchMedia('(pointer: coarse)').matches?'Tap and hold to paste':'Paste with '+(/Mac/.test(navigator.platform)?'⌘V':'Ctrl+V');
+   toast('Card copied! '+paste+' in X.');
+  }else{
+   download(file);
+   toast('Copy unavailable. Attach the downloaded PNG in X.');
+  }
+  // Same-tab navigation avoids popup blockers. Back returns to this recap.
+  await new Promise(resolve=>setTimeout(resolve,copied?1500:2200));
+  if(version===recapVersion&&!document.hidden)location.assign(intent);
+ }catch{
+  if(version===recapVersion)toast('Couldn’t open X. Tap Share to retry.');
+ }finally{
+  if(version===recapVersion)shareButton.disabled=false;
+ }
 });
 $('replay').addEventListener('click',()=>{pause();play()});
 mountIcons();
